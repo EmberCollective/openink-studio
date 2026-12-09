@@ -72,4 +72,18 @@ test("empty, whitespace, multiple characters and malformed strokes cannot save",
   assert.ok(variantError({ ...glyph("字"), strokes: [[{ x: NaN, y: 0 }, { x: 1, y: 2 }]] }));
   assert.match(variantError({ ...glyph("字"), strokes: [[{ x: -1, y: 0 }, { x: 1, y: 2 }]] }), /超出画布/);
   assert.equal(variantError(glyph("𠮷")), "");
+  assert.equal(variantError({ ...newInkVariant("。"), strokes: [[{ x: 2, y: 14.2 }]] }), "");
+});
+test("inkCanvas expands automatically only when v1 strokes extend outside the default em square", () => {
+  const normal = glyph("字");
+  assert.deepEqual(inkCanvas(normal), { x: 0, y: 0, width: 20, height: 20 });
+  const negative = { ...newInkVariant("g"), strokes: [[{ x: -3, y: 4 }, { x: 9, y: 23 }]] };
+  const expanded = inkCanvas(negative);
+  assert.ok(expanded.x <= -3 && expanded.x + expanded.width >= 9);
+  assert.ok(expanded.y <= 0 && expanded.y + expanded.height >= 23);
+  assert.equal(variantError({ ...negative, canvas: expanded }), "");
+  const denseStroke = Array.from({ length: 100000 }, (_, i) => ({ x: i * 0.0001, y: 10 }));
+  const dense = { ...newInkVariant("密"), strokes: [denseStroke] };
+  assert.equal(inkCanvas(dense).width, 20);
+  assert.ok(applyWritingAdvance(dense).advance_mm > 0);
 });

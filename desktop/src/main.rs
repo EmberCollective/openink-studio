@@ -9,6 +9,7 @@ mod device;
 mod glyphs;
 mod inkfont_import;
 mod inkfont;
+mod inkfont_v1;
 mod import;
 mod job_timing;
 #[cfg(feature = "private-gfont")]
@@ -77,7 +78,7 @@ fn main() {
             commands::glyph_font_document,
             inkfont::inkfont_list, inkfont::inkfont_load, inkfont::inkfont_save,
             inkfont::inkfont_import, inkfont::inkfont_export, inkfont::inkfont_delete,
-            inkfont::inkfont_normalize_baseline
+            inkfont::inkfont_normalize_baseline, inkfont::inkfont_convert_legacy
             ];
             #[cfg(feature = "private-gfont")]
             let private_handler: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![commands::list_legacy_fonts, commands::import_legacy_fonts, commands::delete_legacy_font, commands::legacy_font_document];

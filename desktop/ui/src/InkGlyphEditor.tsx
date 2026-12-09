@@ -7,10 +7,14 @@ import { DraftNumberInput } from "./DraftNumberInput";
 import Toggle from "./Toggle";
 import { applyWritingAdvance, inkCanvas, inkWritingMetrics, normalizeGlyphCharacter, variantError, type InkVariant } from "./inkfont";
 
+function polylinePoints(stroke: Point[]) {
+  return (stroke.length === 1 ? [stroke[0], stroke[0]] : stroke).map(p => `${p.x},${p.y}`).join(" ");
+}
+
 export function InkGlyphView({ variant, label, writing = false }: { variant: InkVariant; label?: string; writing?: boolean }) {
-  const metrics = writing ? { ...inkWritingMetrics(variant), y: 0 } : variant.canvas ?? { x: 0, y: 0, width: variant.width_mm, height: variant.height_mm };
+  const metrics = writing ? { ...inkWritingMetrics(variant), y: 0 } : inkCanvas(variant);
   return <svg viewBox={`${metrics.x} ${metrics.y} ${metrics.width} ${metrics.height}`} style={writing ? { width: 72 * metrics.width / metrics.height, height: 72, overflow: "visible" } : undefined} aria-label={label || `字形 ${variant.character}`}>
-    {variant.strokes.map((stroke, i) => <polyline key={i} points={stroke.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />)}
+    {variant.strokes.map((stroke, i) => <polyline key={i} points={polylinePoints(stroke)} fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />)}
   </svg>;
 }
 
@@ -109,9 +113,9 @@ export function InkGlyphEditor({ variant, packName, onSave, onExit, embedded = f
           {guides && <g transform={`translate(${paperX} ${paperY})`} stroke="#ded9e8" strokeDasharray="4 4" pointerEvents="none"><path d={`M${drawing.width_mm / 2} 0V${drawing.height_mm}M0 ${drawing.height_mm / 2}H${drawing.width_mm}M0 0L${drawing.width_mm} ${drawing.height_mm}M0 ${drawing.height_mm}L${drawing.width_mm} 0`} fill="none" strokeWidth="1" vectorEffect="non-scaling-stroke" /></g>}
           {baseline && <g aria-label="基准线：字面高度的 75%" pointerEvents="none"><path d={`M${paperX} ${variant.height_mm * .75}H${paperX + paperSize}`} stroke="#a392c6" strokeDasharray="6 3" strokeWidth="1" vectorEffect="non-scaling-stroke" /><text x={paperX - size * .012} y={variant.height_mm * .75} textAnchor="end" dominantBaseline="middle" fill="#817398" fontSize={size * .018}>基准线</text></g>}
           {referenceOn && (reference
-            ? <g opacity=".3" pointerEvents="none" aria-label="参考字形：同字的其他写法">{reference.strokes.map((stroke, i) => <polyline key={`ref${i}`} points={stroke.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#8b7d9b" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />)}</g>
+            ? <g opacity=".3" pointerEvents="none" aria-label="参考字形：同字的其他写法">{reference.strokes.map((stroke, i) => <polyline key={`ref${i}`} points={polylinePoints(stroke)} fill="none" stroke="#8b7d9b" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />)}</g>
             : <g pointerEvents="none" aria-label="字面参考框"><rect x={paperX + canvas.width * .1} y={paperY + canvas.height * .1} width={canvas.width * .8} height={canvas.height * .8} fill="none" stroke="#c9c2dc" strokeDasharray="3 4" strokeWidth="1" vectorEffect="non-scaling-stroke" /></g>)}
-          {ghost && <g opacity=".18" pointerEvents="none">{variant.strokes.map((s, i) => <polyline key={i} points={s.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />)}</g>}
+          {ghost && <g opacity=".18" pointerEvents="none">{variant.strokes.map((s, i) => <polyline key={i} points={polylinePoints(s)} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />)}</g>}
           {editor.layer}{tool === "select" && editor.handles}
           {tool !== "select" && <rect x={paperX + canvas.width / 2 - size / 2 + pan.x} y={paperY + canvas.height / 2 - size / 2 + pan.y} width={size} height={size} fill="transparent" style={{ touchAction: "none", cursor: tool === "pen" ? "crosshair" : "grab" }} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} onLostPointerCapture={cancel} />}
           {ink.length > 1 && <polyline points={ink.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#7463cc" strokeWidth="2" vectorEffect="non-scaling-stroke" pointerEvents="none" />}

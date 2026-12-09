@@ -201,7 +201,7 @@ mod tests {
         let first: crate::inkfont::InkVariant = serde_json::from_value(source.clone()).unwrap();
         assert!(!first.strokes.is_empty());
         tauri::async_runtime::block_on(async {
-            let package = crate::inkfont::InkPackage { format:"openink-font".into(), version:1, id:String::new(), name:"离线集成测试".into(), revision:0, variants:vec![first.clone()] };
+            let package = crate::inkfont::InkPackage { format:"openink-font".into(), version:1, id:String::new(), name:"离线集成测试".into(), revision:0, variants:vec![first.clone()], font_id: None, v1_state: None };
             let saved = crate::inkfont::inkfont_save(package).await.unwrap();
             let mut latest = crate::inkfont::inkfont_load(saved.id.clone()).unwrap();
             let mut second = first.clone(); second.id = "second-writing".into();

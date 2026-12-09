@@ -22,13 +22,18 @@
 
 转换保留字符、笔画顺序、笔画内点序及全库字形大小比例，空白、控制字符、非 Unicode 标量及无笔迹字形不收录；单点笔画重复该点以保留点状笔迹。全库共用字面：以原 em 为下限，必要时扩大至所有笔迹均落在 75% 基准线上下，再统一缩放至 20 mm 字面；不会逐字拉伸或放大标点。超出原字面的字体在相同字号下可能比原 gfont 小；负向左留边按既有排版规则补偿。转换仍受字包数量、轨迹点数及大小限制，超限或损坏时拒绝保存。
 
-- `manifest.json`：`format: "openink-font"`、`version: 1`、`id`、`name`、`revision`、`variants`。
-- `glyphs/<variant-id>.svg`：每份字形的独立中心线 SVG，采用 `M/L` 轨迹，可查看与导出。
-- 每个 variant 包含 `id`、`character`、`width_mm`、`height_mm`、`advance_mm`、`strokes`，可选 `canvas: {x,y,width,height}` 保存真实编辑画布；每笔为 `{x,y}` 点数组，至少两个点。
-- 同一 `character` 可以有任意多份不同 ID 的字形。字符须为单个非空白、非控制 Unicode 标量。
-- 轨迹使用该字形的局部坐标；写字时按 `字号 / height_mm` 缩放。宽度可为零，高度与步进须为正；坐标须有限且位于 `canvas` 范围内。缺少 `canvas` 的旧字形按原 `[0,width_mm] × [0,height_mm]` 校验。画布原点可为负数，宽高须为正且边界有限。SVG 副本以画布左上角为零点导出，manifest 保留原坐标；读取时继续核对两者一致。`advance_mm` 保留为归档兼容字段，OpenInk 字包实际书写按下述笔迹宽度推进，不再由该字段决定字间留白。
-
-与工程包一致，manifest 中轨迹为权威数据，SVG 是精确对应的可检查副本。导入必须验证两者一致；手工修改压缩包内 SVG 不会悄悄覆盖轨迹，应使用应用的字形编辑器保存。SVG 标记不会直接插入浏览器 DOM。
+- **v1 统一字包存储格式（`INKFONT.md` v1）**：
+  - `manifest.json`：`format: "inkfont"`、`format_version: 1`、`font_id`（小写连字符 UUID）、`name`（1–128 Unicode 标量）、`members`（除清单外所有成员的解压字节数与小写 SHA-256）。
+  - `index.json`：非空对象，单 Unicode 标量字符到候选 ID 数组的映射，候选 ID 匹配 `[a-z0-9][a-z0-9_-]{0,63}` 且全包唯一，往返保留顺序。
+  - `glyphs/<candidate_id>.json`：`{"strokes":[[[x,y],...],...]}`，统一 em 坐标，X 向右、Y 向下、`Y=0` 为基线、单点笔段有效，坐标绝对值不超过 10 em。默认导出按 0.001 em 网格（半值远离零）量化；未修改的已导入 v1 轨迹保留原字节以维持摘要与扩展绑定。
+  - `extensions/`：可选扩展（`pressure-v1.json`、`timing-v1.json`、`math-metrics-v1.json`、`provenance-v1.json`、历史快照 `extensions/snapshots/<id>.json` 与未知扩展均按需校验或原字节保留）；OpenInk 编辑器非默认画布状态按需写入符合 v1 扩展结构的 `extensions/openink-editor-v1.json`，不影响核心成员与 `core_sha256`。
+  - `previews/<candidate_id>.svg`：可选预览，绘制与迁移统一从 JSON 读取。
+- **旧包兼容与转换**：
+  - 既有 `openink-font` v1 旧字包继续可直接读取和用于排版，不改写源文件。
+  - `inkfont_convert_legacy` 与导入入口支持识别 `openink-font` v1（按旧字面高 `H` 归一 `x/H`、`y/H - 0.75`，确定性 UUIDv5 派生 `font_id` 与 `candidate_id`）和 `inkstruct_font` `"1.0"`（减去候选基线、取反数学轴、排除停用/拒绝/待复查候选并输出转换报告），另存为 v1 `.inkfont`。
+  - 空的新建托管字包在首个字形保存前以本机草稿存放于托管目录 `_drafts/`，不写出空 `index.json` 的非法 `.inkfont`。
+- 托管目录修订号维护在 `_meta/`，不污染 v1 `manifest.json`。
+- 资源上限（v1）：压缩包 ≤ 256 MiB，全部解压成员 ≤ 1 GiB，单成员 ≤ 384 MiB，ZIP 成员 ≤ 60,000，候选 ≤ 30,000，单候选 ≤ 100,000 点，主轨迹合计 ≤ 30,000,000 点；拒绝重复 JSON 键、大小写冲突成员、加密、链接与非法路径。
 
 ## 生命周期与选字
 
