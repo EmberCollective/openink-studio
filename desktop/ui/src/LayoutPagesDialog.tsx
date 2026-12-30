@@ -23,7 +23,7 @@ export function LayoutPagesDialog({ pages, layout, currentPage, disabled, onClos
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
       if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
     }}>
-      <div className="modal-heading"><h2 id="layout-pages-title">把版面应用到页面</h2><button className="button" disabled={locked} onClick={onClose}>关闭</button></div>
+      <div className="modal-heading"><h2 id="layout-pages-title">把版面应用到页面</h2><button className="icon-button header-ghost" disabled={locked} onClick={onClose}>关闭</button></div>
       <div className="section">
         <p className="field-note">共用当前页面尺寸、边距、行数、字号、字间距和横纵比例。字迹保留；已有内容越界时整批不应用。</p>
         <div className="pen-buttons">

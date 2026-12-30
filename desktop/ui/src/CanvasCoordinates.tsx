@@ -66,7 +66,7 @@ export function CanvasCoordinates({
     outside = mappedOrigin ? outsideDirection(mappedOrigin, width, height) : "";
   return (
     <g className="coordinate-overlay" pointerEvents="none">
-      {first && marker("start", first, "#cf8e4a", startLabel, -8)}
+      {first && marker("start", first, "#b45309", startLabel, -8)}
       {mappedOrigin && !outside && (
         <g
           data-coordinate="origin"
@@ -75,7 +75,7 @@ export function CanvasCoordinates({
         >
           <path
             d={`M${mappedOrigin.x - 5 * unit},${mappedOrigin.y}h${10 * unit}M${mappedOrigin.x},${mappedOrigin.y - 5 * unit}v${10 * unit}`}
-            stroke="#9e7db9"
+            stroke="#171717"
             strokeWidth={1.4 * unit}
           />
           <circle
@@ -83,7 +83,7 @@ export function CanvasCoordinates({
             cy={mappedOrigin.y}
             r={6 * unit}
             fill="none"
-            stroke="#9e7db9"
+            stroke="#171717"
             strokeWidth={unit}
           />
           <text
@@ -98,7 +98,7 @@ export function CanvasCoordinates({
             }
             fontSize={font}
             textAnchor={mappedOrigin.x > width * 0.65 ? "end" : "start"}
-            fill="#9e7db9"
+            fill="#171717"
             stroke="white"
             strokeWidth={2.3 * unit}
             paintOrder="stroke"
@@ -118,13 +118,13 @@ export function CanvasCoordinates({
           <path
             d={`M${-3 * unit},${-3 * unit}L${4 * unit},0L${-3 * unit},${3 * unit}`}
             fill="none"
-            stroke="#9e7db9"
+            stroke="#171717"
             strokeWidth={1.5 * unit}
             transform={`rotate(${(Math.atan2(mappedOrigin.y - height / 2, mappedOrigin.x - width / 2) * 180) / Math.PI})`}
           />
         </g>
       )}
-      {mapped?.pen && marker("pen", mapped.pen, "#6494b2", "当前笔尖", 15)}
+      {mapped?.pen && marker("pen", mapped.pen, "#2563eb", "当前笔尖", 15)}
     </g>
   );
 }

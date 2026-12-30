@@ -546,7 +546,7 @@ export function useCanvasEditing({
           key={i}
           points={s.map((p) => `${p.x},${p.y}`).join(" ")}
           fill="none"
-          stroke={strokeColor?.(visible, i) || (writtenIds?.has(visible.strokeIds?.[i] || "") ? "#159875" : selected.has(i) ? "#6f55df" : "#29324d")}
+          stroke={strokeColor?.(visible, i) || (writtenIds?.has(visible.strokeIds?.[i] || "") ? "#159875" : selected.has(i) ? "#2563eb" : "#171717")}
           strokeWidth={selected.has(i) ? 0.5 : 0.28}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -582,8 +582,8 @@ export function useCanvasEditing({
           y={marquee.y}
           width={marquee.width}
           height={marquee.height}
-          fill="#7362da18"
-          stroke="#8970e5"
+          fill="rgba(37, 99, 235, 0.10)"
+          stroke="#2563eb"
           strokeWidth={0.3}
           strokeDasharray="1 .7"
           pointerEvents="none"
@@ -594,8 +594,8 @@ export function useCanvasEditing({
   const frame = rotationPreview?.box || box;
   const handleNames: Record<ResizeHandle, string> = { nw: "左上", n: "上中", ne: "右上", e: "右中", se: "右下", s: "下中", sw: "左下", w: "左中" };
   const handles = active && frame ? <g ref={handlesRef} className="selection-handles" transform={rotationPreview ? `rotate(${rotationPreview.angle} ${frame.x + frame.width / 2} ${frame.y + frame.height / 2})` : undefined} onPointerMove={move} onPointerUp={up} onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag} style={{ touchAction: "none" }}>
-    <rect x={frame.x} y={frame.y} width={Math.max(.05, frame.width)} height={Math.max(.05, frame.height)} fill="none" stroke="#8970e5" strokeWidth={screenUnit} pointerEvents="none" />
-    <line x1={frame.x + frame.width / 2} x2={frame.x + frame.width / 2} y1={frame.y} y2={frame.y - 24 * screenUnit} stroke="#8970e5" strokeWidth={screenUnit} pointerEvents="none" />
+    <rect x={frame.x} y={frame.y} width={Math.max(.05, frame.width)} height={Math.max(.05, frame.height)} fill="none" stroke="#2563eb" strokeWidth={screenUnit} pointerEvents="none" />
+    <line x1={frame.x + frame.width / 2} x2={frame.x + frame.width / 2} y1={frame.y} y2={frame.y - 24 * screenUnit} stroke="#2563eb" strokeWidth={screenUnit} pointerEvents="none" />
     {resizeHandles.map((handle) => {
       const p = handlePoint(frame, handle);
       const enabled = ((handle.includes("e") || handle.includes("w")) && frame.width > 0) || ((handle.includes("n") || handle.includes("s")) && frame.height > 0);
@@ -608,7 +608,7 @@ export function useCanvasEditing({
       }}>
         <title>{handleNames[handle]}缩放；角点遵循比例锁，边中点单轴缩放</title>
         <circle cx={p.x} cy={p.y} r={10 * screenUnit} fill="transparent" />
-        <circle cx={p.x} cy={p.y} r={4 * screenUnit} fill="white" stroke="#8164d5" strokeWidth={1.25 * screenUnit} pointerEvents="none" />
+        <circle cx={p.x} cy={p.y} r={4 * screenUnit} fill="white" stroke="#2563eb" strokeWidth={1.25 * screenUnit} pointerEvents="none" />
       </g>;
     })}
     <g role="button" tabIndex={0} aria-label="旋转选区手柄" className="selection-rotate-handle" onPointerDown={(e) => handleDown(e)} onKeyDown={(e) => {
@@ -618,8 +618,8 @@ export function useCanvasEditing({
     }}>
       <title>拖动绕中心旋转，Shift 吸附 15°；方向键旋转</title>
       <circle cx={frame.x + frame.width / 2} cy={frame.y - 24 * screenUnit} r={12 * screenUnit} fill="transparent" />
-      <circle cx={frame.x + frame.width / 2} cy={frame.y - 24 * screenUnit} r={8 * screenUnit} fill="white" stroke="#8164d5" strokeWidth={screenUnit} pointerEvents="none" />
-      <RotateCw x={frame.x + frame.width / 2 - 5 * screenUnit} y={frame.y - 29 * screenUnit} width={10 * screenUnit} height={10 * screenUnit} color="#7256bd" pointerEvents="none" />
+      <circle cx={frame.x + frame.width / 2} cy={frame.y - 24 * screenUnit} r={8 * screenUnit} fill="white" stroke="#2563eb" strokeWidth={screenUnit} pointerEvents="none" />
+      <RotateCw x={frame.x + frame.width / 2 - 5 * screenUnit} y={frame.y - 29 * screenUnit} width={10 * screenUnit} height={10 * screenUnit} color="#1d4ed8" pointerEvents="none" />
     </g>
   </g> : null;
   const toolbar = (
@@ -630,15 +630,16 @@ export function useCanvasEditing({
           <button
             className="icon-button"
             title="全选路径 Ctrl+A"
+            data-tip="全选路径 (Ctrl+A)"
             disabled={!document || locked || extracting}
             onClick={all}
           >
             <CheckSquare size={16} />
           </button>
-          <button className="icon-button" title="复制 Ctrl+C" disabled={!selection.length || locked || extracting} onClick={copy}><Copy size={16} /></button>
-          <button className="icon-button" title="剪切 Ctrl+X" disabled={!selection.length || locked || extracting} onClick={cut}><Scissors size={16} /></button>
-          <button className="icon-button" title="粘贴 Ctrl+V" disabled={!clipboard.length || locked || extracting} onClick={paste}><ClipboardPaste size={16} /></button>
-          <button className="icon-button danger-icon" title="删除 Delete" disabled={!selection.length || locked || extracting} onClick={remove}><Trash2 size={16} /></button>
+          <button className="icon-button" title="复制 Ctrl+C" data-tip="复制选中 (Ctrl+C)" disabled={!selection.length || locked || extracting} onClick={copy}><Copy size={16} /></button>
+          <button className="icon-button" title="剪切 Ctrl+X" data-tip="剪切选中 (Ctrl+X)" disabled={!selection.length || locked || extracting} onClick={cut}><Scissors size={16} /></button>
+          <button className="icon-button" title="粘贴 Ctrl+V" data-tip="粘贴 (Ctrl+V)" disabled={!clipboard.length || locked || extracting} onClick={paste}><ClipboardPaste size={16} /></button>
+          <button className="icon-button danger-icon" title="删除 Delete" data-tip="删除选中 (Delete)" disabled={!selection.length || locked || extracting} onClick={remove}><Trash2 size={16} /></button>
           <span className="edit-toolbar-note">
             {extracting
               ? "字形提取中，编辑已暂停"

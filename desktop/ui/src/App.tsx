@@ -67,14 +67,13 @@ import {
   FolderOpen,
   HelpCircle,
   Hand,
+  Image,
   Layers3,
   LoaderCircle,
   Maximize2,
   Minus,
   MousePointer2,
   Pause,
-  PanelRightClose,
-  PanelRightOpen,
   PenLine,
   Play,
   Plus,
@@ -83,6 +82,7 @@ import {
   RotateCcw,
   RotateCw,
   Save,
+  Settings,
   Settings2,
   Square,
   Layers,
@@ -293,24 +293,74 @@ function Section({
   icon,
   title,
   aside,
+  collapsible = false,
+  defaultOpen = true,
   children,
 }: {
   icon: ReactNode;
   title: string;
   aside?: ReactNode;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
+  if (!collapsible) {
+    return (
+      <section className="section">
+        <div className="section-heading">
+          <span>
+            {icon}
+            {title}
+          </span>
+          {aside}
+        </div>
+        {children}
+      </section>
+    );
+  }
   return (
-    <section className="section">
-      <div className="section-heading">
+    <details className="section section-collapsible" open={open}>
+      <summary
+        className="section-heading section-summary"
+        onClick={(e) => {
+          e.preventDefault();
+          setOpen((v) => !v);
+        }}
+      >
         <span>
+          <ChevronRight className="section-chevron" size={14} />
           {icon}
           {title}
         </span>
-        {aside}
-      </div>
-      {children}
-    </section>
+        {aside && (
+          <span
+            className="section-aside"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {aside}
+          </span>
+        )}
+      </summary>
+      <div className="section-body">{children}</div>
+    </details>
+  );
+}
+function SidebarIcon({ side, open }: { side: "left" | "right"; open: boolean }) {
+  const splitX = side === "left" ? 6 : 10;
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75" stroke="currentColor" strokeWidth="1.25" />
+      {open ? (
+        side === "left" ? (
+          <path d="M3.5 2.75H6V13.25H3.5C2.5335 13.25 1.75 12.4665 1.75 11.5V4.5C1.75 3.5335 2.5335 2.75 3.5 2.75Z" fill="currentColor" />
+        ) : (
+          <path d="M10 2.75H12.5C13.4665 2.75 14.25 3.5335 14.25 4.5V11.5C14.25 12.4665 13.4665 13.25 12.5 13.25H10V2.75Z" fill="currentColor" />
+        )
+      ) : (
+        <line x1={splitX} y1="2.75" x2={splitX} y2="13.25" stroke="currentColor" strokeWidth="1.25" />
+      )}
+    </svg>
   );
 }
 function TrajectoryPreview({
@@ -328,7 +378,7 @@ function TrajectoryPreview({
           key={i}
           points={s.map((p) => `${p.x},${p.y}`).join(" ")}
           fill="none"
-          stroke="#5950ac"
+          stroke="#171717"
           strokeWidth={0.22}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -405,6 +455,28 @@ export default function App() {
   const [glyphFonts, setGlyphFonts] = useState<GlyphFont[]>([]);
   const [glyphFont, setGlyphFont] = useState("");
   const [inkFontOpen, setInkFontOpen] = useState(false);
+  const [toolbarTip, setToolbarTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  function showToolbarTip(container: HTMLElement | null, target: EventTarget | null, clientX?: number, clientY?: number) {
+    let el = target instanceof Element ? target.closest<HTMLElement>("[data-tip]") : null;
+    if (!el && container && clientX !== undefined && clientY !== undefined) {
+      for (const candidate of container.querySelectorAll<HTMLElement>("[data-tip]")) {
+        const r = candidate.getBoundingClientRect();
+        if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+          el = candidate;
+          break;
+        }
+      }
+    }
+    const tipText = el?.getAttribute("data-tip");
+    if (!el || !tipText) {
+      setToolbarTip(prev => (prev ? null : prev));
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const x = Math.max(88, Math.min(window.innerWidth - 88, rect.left + rect.width / 2));
+    const y = rect.bottom + 6;
+    setToolbarTip(prev => (prev && prev.text === tipText && Math.abs(prev.x - x) < 1 && Math.abs(prev.y - y) < 1 ? prev : { text: tipText, x, y }));
+  }
   const [customFit, setCustomFit] = useState(false);
   const [comparisonVariants, setComparisonVariants] = useState<
       ComparisonVariant[]
@@ -2302,34 +2374,28 @@ export default function App() {
                 <button disabled={!activeEditor.canSelectAll} onClick={activeEditor.selectAll}>全选<kbd>Ctrl+A</kbd></button>
                 <button disabled={!activeEditor.canCopy} onClick={activeEditor.remove}>删除<kbd>Delete</kbd></button>
               </div></details>
+              <details className="workspace-menu application-menu"><summary aria-label="工作台菜单">工具</summary><div>
+                <button onClick={() => setModal("templates")}><BookOpen size={15} />模板库</button>
+                <button onClick={() => setModal("logs")}><Terminal size={15} />通信日志</button>
+                <button onClick={() => setModal("settings")}><Settings size={15} />设置</button>
+                <button onClick={() => setModal("help")}><HelpCircle size={15} />使用说明</button>
+              </div></details>
             </nav>
             <div className="titlebar-drag" onMouseDown={event => dragWindow(event, desktop, message => notify(message, true))} title={projectPath || "未命名工程"}>
               <span className="titlebar-project">{projectPath ? fileName(projectPath) : "未命名工程"}{files.dirty && <span className="titlebar-dirty" aria-label="未保存更改"> ●</span>}</span>
             </div>
             <div className="topbar-actions">
-              {!desktop && (
-                <span className="preview-badge">浏览器预览 · 未接入设备</span>
-              )}
-              <button className={`button connection-badge ${connected ? "online" : ""}`} onClick={() => { setRightOpen(true); setRightTab("machine"); }} title="打开机器连接与控制">
-                <i />
-                {connected ? `${connected} 已连接` : "设备未连接"}
-              </button>
-              {!rightOpen && <button className="button danger" disabled={!connected} onClick={stopJob}><Square size={13} />停止</button>}
-              <details className="workspace-menu"><summary aria-label="工作台菜单"><ChevronDown size={16} /></summary><div>
-                <button onClick={() => setModal("templates")}><BookOpen size={15} />模板库</button>
-                <button onClick={() => setModal("logs")}><Terminal size={15} />通信日志</button>
-                <button onClick={() => setModal("settings")}><Settings2 size={15} />设置</button>
-                <button onClick={() => setModal("help")}><HelpCircle size={15} />使用说明</button>
-              </div></details>
-              <button className="button panel-toggle" aria-label="规划与机器侧栏" aria-pressed={rightOpen} title={rightOpen ? "收起规划与机器侧栏" : "展开规划与机器侧栏"} onClick={() => setRightOpen(!rightOpen)}>{rightOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}</button>
+              {!rightOpen && connected && <button className="button danger" onClick={stopJob}><Square size={13} />停止</button>}
+              <button className="icon-button panel-toggle" aria-label="左侧素材与画板栏" aria-pressed={leftOpen} title={leftOpen ? "收起左侧栏" : "展开左侧栏"} onClick={() => setLeftOpen(!leftOpen)}><SidebarIcon side="left" open={leftOpen} /></button>
+              <button className="icon-button panel-toggle" aria-label="规划与机器侧栏" aria-pressed={rightOpen} title={rightOpen ? "收起右侧栏" : "展开右侧栏"} onClick={() => setRightOpen(!rightOpen)}><SidebarIcon side="right" open={rightOpen} /></button>
             </div>
             <WindowControls desktop={desktop} onError={message => notify(message, true)} />
           </header>
       <fieldset className="recovery-lock" disabled={recovering}>
         <nav className="activity-rail" aria-label="左侧面板">
-          <button title="素材" aria-label="素材" aria-pressed={leftOpen && leftTab === "materials"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "materials")); setLeftTab("materials"); }}><Type size={21} /><span>素材</span></button>
-          <button title="画板" aria-label="画板" aria-pressed={leftOpen && leftTab === "board"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "board")); setLeftTab("board"); }}><Layers3 size={21} /><span>画板</span></button>
-          <button className="activity-settings" title="设置" aria-label="设置" onClick={() => setModal("settings")}><Settings2 size={21} /></button>
+          <button title="素材" aria-label="素材" aria-pressed={leftOpen && leftTab === "materials"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "materials")); setLeftTab("materials"); }}><Type size={18} strokeWidth={1.6} /><span>素材</span></button>
+          <button title="画板" aria-label="画板" aria-pressed={leftOpen && leftTab === "board"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "board")); setLeftTab("board"); }}><Layers3 size={18} strokeWidth={1.6} /><span>画板</span></button>
+          <button className="activity-settings" title="设置" aria-label="设置" onClick={() => setModal("settings")}><Settings size={18} strokeWidth={1.6} /></button>
         </nav>
         <div className="workspace">
 
@@ -2339,26 +2405,31 @@ export default function App() {
               <fieldset className="panel-fieldset" disabled={machineBusy}>
                 <div className="panel-scroll">
                   <div className="workspace-tab-content" hidden={leftTab !== "board"}>
-                  <Section icon={<Crosshair size={17} />} title="坐标与机器参考">
-                    <Toggle checked={showMachineReference} onChange={setShowMachineReference} label="显示机器虚影" disabled={machineBusy || !!paperWizard} />
-                    <Toggle checked={straightenEditingView} onChange={setStraightenEditingView} label="编辑时画布转正" disabled={machineBusy || !!paperWizard} />
-                    <p className="field-note">机器坐标固定，纸张独立摆放。转正只改变编辑显示，不改变摆放角度、对位与书写路径。</p>
-                    <details className="reference-details"><summary>关于方向参考</summary><p className="field-note">定位、预览与书写统一使用背景机器坐标。定位点用于对准真实机器，不改变背景坐标原点。虚影不表示实际尺寸、位置或可书写范围。</p></details>
-                  </Section>
-                  {paperWizard ? <PaperBackgroundWizard key={`${paperWizard.kind}-${paperWizard.newPage}`} kind={paperWizard.kind} width={paperDraftSize?.width_mm || template.width_mm} height={paperDraftSize?.height_mm || template.height_mm} python={options.python_path} locked={machineBusy || !!busy} calibrated={paperCalibrated} canvasHost={paperCornerHost} onStageChange={setPaperStage} onGuideEditor={setPaperGuideEditor} onPreview={setPaperPreview} onCalibration={beginPaperCalibration} onApply={applyPaperBackground} onCancel={() => void cancelPaperBackground()} onSizeChange={(width_mm, height_mm) => setPaperDraftSize({ width_mm, height_mm })} /> : <Section icon={<Layers3 size={17} />} title="纸张背景">
-                    <button className="button" disabled={!editPolicy.canEditDocument} onClick={() => importBackground("pdf")}>导入 PDF 作为背景</button>
-                    <button className="button" disabled={!editPolicy.canEditDocument} onClick={() => importBackground("image")}>导入照片作为背景</button>
-                    <p className="field-note">PDF 直接铺好全部页面；照片经四角拉平、确认横线后进行纸面定位。</p>
-                    {background?.path && <><p className="field-note">{fileName(background.source_path || background.path)} · 第 {background.page} 页</p>
+                  {paperWizard ? <PaperBackgroundWizard key={`${paperWizard.kind}-${paperWizard.newPage}`} kind={paperWizard.kind} width={paperDraftSize?.width_mm || template.width_mm} height={paperDraftSize?.height_mm || template.height_mm} python={options.python_path} locked={machineBusy || !!busy} calibrated={paperCalibrated} canvasHost={paperCornerHost} onStageChange={setPaperStage} onGuideEditor={setPaperGuideEditor} onPreview={setPaperPreview} onCalibration={beginPaperCalibration} onApply={applyPaperBackground} onCancel={() => void cancelPaperBackground()} onSizeChange={(width_mm, height_mm) => setPaperDraftSize({ width_mm, height_mm })} /> : <Section icon={<Image size={16} />} title="纸张背景" collapsible defaultOpen>
+                    <div className="action-stack">
+                      <button className="button full action-tile" disabled={!editPolicy.canEditDocument} onClick={() => importBackground("pdf")}>
+                        <FileText size={15} />
+                        <span>导入 PDF 作为背景</span>
+                        <ChevronRight size={14} />
+                      </button>
+                      <button className="button full action-tile" disabled={!editPolicy.canEditDocument} onClick={() => importBackground("image")}>
+                        <Image size={15} />
+                        <span>导入照片作为背景</span>
+                        <ChevronRight size={14} />
+                      </button>
+                    </div>
+                    {background?.path && <div className="bg-status-group"><p className="field-note">{fileName(background.source_path || background.path)} · 第 {background.page} 页</p>
                       <Toggle checked={backgroundVisible} onChange={setBackgroundVisible} label="显示背景" />
                       {!!background.guide_lines?.length && <Toggle checked={background.guides_visible !== false} onChange={visible => setBackgroundPages(pages => pages.map((p, i) => i === canvasPage ? { ...p, guides_visible: visible } : p))} label="显示全部定位横线" />}
                       {!!background.guide_lines?.length && <Toggle checked={showGuideNumbers} onChange={setShowGuideNumbers} label="显示横线编号" />}
-                      {!!background.guide_lines?.length && <p className="field-note">拖动内容时按笔迹底边吸附横线；按住 Alt 临时关闭吸附。</p>}
-                    </>}
+                      {!!background.guide_lines?.length && <p className="field-note">拖动自动吸附横线，按住 Alt 临时关闭</p>}
+                    </div>}
                   </Section>}
                   <fieldset className="panel-fieldset" disabled={!!paperWizard}><Section
-                    icon={<Layers3 size={17} />}
+                    icon={<Layers3 size={16} />}
                     title="版面设置"
+                    collapsible
+                    defaultOpen
                     aside={
                       <button
                         className="text-button"
@@ -2444,28 +2515,36 @@ export default function App() {
                         step={0.1}
                       />
                     </div>
-                    <p className="field-note">{sharedPages.length > 1 ? `共享版面 · 已用于 ${sharedPages.length} 页` : "独立版面 · 当前页"}；修改设置会同步到同组页面。</p>
-                    <fieldset className="panel-fieldset" disabled={machineBusy || !!busy || registrationLocked}>
-                      <div className="field-grid">
-                        <NumberField label="横向比例" unit="%" value={Number(((currentLayout.scale_x ?? 1) * 100).toFixed(4))} min={10} max={1000} step={0.01} onChange={v => void applyPageScale([v / 100, currentLayout.scale_y ?? 1], sharedPages)} />
-                        <NumberField label="纵向比例" unit="%" value={Number(((currentLayout.scale_y ?? 1) * 100).toFixed(4))} min={10} max={1000} step={0.01} onChange={v => void applyPageScale([currentLayout.scale_x ?? 1, v / 100], sharedPages)} />
+                    {sharedPages.length > 1 && <p className="field-note">已与 {sharedPages.length} 页共用，修改同步生效</p>}
+                    <details className="sub-fold">
+                      <summary>比例缩放与跨页应用<ChevronRight size={13} /></summary>
+                      <div className="sub-fold-body">
+                        <fieldset className="panel-fieldset" disabled={machineBusy || !!busy || registrationLocked}>
+                          <div className="field-grid">
+                            <NumberField label="横向比例" unit="%" value={Number(((currentLayout.scale_x ?? 1) * 100).toFixed(4))} min={10} max={1000} step={0.01} onChange={v => void applyPageScale([v / 100, currentLayout.scale_y ?? 1], sharedPages)} />
+                            <NumberField label="纵向比例" unit="%" value={Number(((currentLayout.scale_y ?? 1) * 100).toFixed(4))} min={10} max={1000} step={0.01} onChange={v => void applyPageScale([currentLayout.scale_x ?? 1, v / 100], sharedPages)} />
+                          </div>
+                          <p className="field-note" role="status" aria-label="本次旋转">本次旋转：<strong>{connected && confirmedOrigin && !registrationLocked && !projectNeedsAlignment ? `${registration.rotation_deg > 0 ? "+" : ""}${registration.rotation_deg.toFixed(3)}° · 临时` : "待校准"}</strong></p>
+                        </fieldset>
+                        <div className="calibration-controls">
+                          <button className="button primary full" disabled={!editPolicy.canEditDocument || !!busy} onClick={() => setLayoutDialog(true)}>应用到页面…</button>
+                        </div>
                       </div>
-                      <p className="field-note">比例随工程保存，原版尺寸保持不变。</p>
-                      <p className="field-note" role="status" aria-label="本次旋转">本次旋转：<strong>{connected && confirmedOrigin && !registrationLocked && !projectNeedsAlignment ? `${registration.rotation_deg > 0 ? "+" : ""}${registration.rotation_deg.toFixed(3)}° · 临时` : "待校准"}</strong><br />仅本次连接有效，不随工程保存。</p>
-                    </fieldset>
-                    <div className="calibration-controls">
-                      <button className="button primary full" disabled={!editPolicy.canEditDocument || !!busy} onClick={() => setLayoutDialog(true)}>应用到页面…</button>
-                    </div>
-                    <button className="save-template" onClick={saveTemplate}>
+                    </details>
+                    <button className="button full" onClick={saveTemplate}>
                       <Save size={14} />
                       保存为新模板
                     </button>
                   </Section></fieldset>
-                <Section icon={<MousePointer2 size={17} />} title="纸面定位">
+                <Section icon={<MousePointer2 size={16} />} title="纸面定位" collapsible defaultOpen={false}>
                   <RegistrationPanel scene={scene} secondPointVersion={secondPointVersion} onPositioningStarted={() => { setRightOpen(true); setRightTab("machine"); }} onComplete={() => void completeCalibration()} restoreSetup={restoreSetup} onSetupChange={setRegistrationSetup} travelFeed={travelFeed} pointEdit={registrationPointEdit} editLocked={machineBusy || !!busy || inkFontOpen} onPointsChange={setRegistrationPoints} errorVersion={registrationErrorVersion} width={template.width_mm} height={template.height_mm} origin={confirmedOrigin} registration={paperWizard || confirmedOrigin ? registration : scaledRegistration(currentLayout.scale_x ?? 1, currentLayout.scale_y ?? 1)} ready={canJog && !busy} positioning={positioning} calibrationVersion={calibrationVersion} sessionVersion={sessionVersion} preserveScale={!paperWizard && currentLayout.scale_x !== undefined} onLock={setRegistrationLocked} onCommand={async request => { if (!canJog || busy) return false; if (request.type !== "cancel_registration") setPositioning(true); const ok = await command(request); if (!ok) setPositioning(false); return ok; }} />
-                  <button className="button full" onClick={() => { setRightOpen(true); setRightTab("machine"); }}>点动微调笔尖 <ChevronRight size={14} /></button>
-                  <div className="field-note" aria-label="当前页坐标系">当前页坐标系：{currentLayout.name} · {sharedPages.length} 页共用 · {currentLayout.width_mm.toFixed(1)} × {currentLayout.height_mm.toFixed(1)} mm</div>
-                  <p className="field-note">换纸、改变摆放或重连后，请重新对准定位点并完成校准。</p>
+                  <button className="button full action-tile" onClick={() => { setRightOpen(true); setRightTab("machine"); }}><MousePointer2 size={15} /><span>点动微调笔尖</span><ChevronRight size={14} /></button>
+                  <p className="field-note">换纸、移动纸张或重连后需重新校准</p>
+                </Section>
+                <Section icon={<Crosshair size={16} />} title="坐标与机器参考" collapsible defaultOpen={false}>
+                  <Toggle checked={showMachineReference} onChange={setShowMachineReference} label="显示机器虚影" disabled={machineBusy || !!paperWizard} />
+                  <Toggle checked={straightenEditingView} onChange={setStraightenEditingView} label="编辑时画布转正" disabled={machineBusy || !!paperWizard} />
+                  <details className="sub-fold"><summary>方向参考说明<ChevronRight size={13} /></summary><div className="sub-fold-body"><p className="field-note">定位、预览与书写统一使用背景机器坐标；转正仅改变编辑显示，虚影不代表实际尺寸或可书写范围。</p></div></details>
                 </Section>
                   </div>
                   <div className="workspace-tab-content" hidden={leftTab !== "materials"}>
@@ -2493,7 +2572,6 @@ export default function App() {
                           editor.commitAll({ ...current, materials: current.materials?.filter((m) => m.id !== material.id), strokes: current.strokes.filter((_, i) => !remove.has(i)), strokeIds: current.strokeIds?.filter((_, i) => !remove.has(i)), strokeOwners: current.strokeOwners?.filter((_, i) => !remove.has(i)), ...(current.strokeGroups ? { strokeGroups: current.strokeGroups.filter((_, i) => !remove.has(i)) } : {}) });
                         }}><X size={14}/></button>
                       </div>)}
-                      <p className="field-note">继续插入可叠加素材；在画布框选、移动和调整尺寸。</p>
 
                     </div>}
                     {tab === "text" ? (
@@ -2584,7 +2662,7 @@ export default function App() {
                                 </button>
                               </div>
                             </Field>
-                            <button className="button full" disabled={!!busy || machineBusy} onClick={() => setInkFontOpen(true)}><BookOpen size={15} />字包管理 · 识别入库</button>
+                            <button className="button full action-tile" disabled={!!busy || machineBusy} onClick={() => setInkFontOpen(true)}><BookOpen size={15} /><span>字包管理 · 识别入库</span><ChevronRight size={14} /></button>
                             <p className="glyph-characters">
                               已收录：
                               {glyphFonts
@@ -2685,10 +2763,46 @@ export default function App() {
                           />
                         </div>
                         <div className="field-grid"><NumberField label="字号" value={template.font_size_mm} onChange={v => updateTemplate("font_size_mm", v)} min={1} max={80} /><NumberField label="字间距" value={template.letter_spacing_mm} onChange={v => updateTemplate("letter_spacing_mm", v)} min={0} max={20} step={0.5} /><NumberField label="空格宽度" value={spaceWidthMm} onChange={v => updateTemplate("space_mm", v)} min={0} max={50} step={0.1} />{textPlacement === "free" && <NumberField label="行间距" value={Number(effectiveLineGap.toFixed(2))} onChange={setLineGap} min={0} max={100} step={0.5} />}</div>
-                        <label className="paper-field">字体规则<select className="text-input" value={fontRules.selected} onChange={e => setFontRules(r => ({ ...r, selected: e.target.value }))}><option value="">无抖动</option>{fontRules.rules.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-                        <button className="button full" onClick={() => setRulesOpen(true)}>设置字体规则</button>
-                        {machineBusy && <p className="field-note">正在书写：字体规则仍可打开修改；改动从下次「插入文字到画布」起生效，不影响当前任务。</p>}
-                        {fontRules.selected && <><label className="paper-field">本次应用范围<select className="text-input" value={ruleScope} onChange={e => setRuleScope(e.target.value as "all" | "selection")}><option value="all">本次全部文字</option><option value="selection" disabled={!textSelection && ruleScope !== "selection"}>本次选中文字</option></select></label><p className="field-note">{ruleScope === "selection" ? (textSelection?.text === text ? `已选择 ${textSelection.range[1] - textSelection.range[0]} 个字符；仅应用字符设置，不应用整行波动与首字偏移。` : "选区已失效，请重新选中文字；不会自动改为全部。") : "仅作用于本次插入，已有画布内容不变。字体与规则独立选择。"}</p></>}
+                        <details className="sub-fold">
+                          <summary>排版与对齐<ChevronRight size={13} /></summary>
+                          <div className="sub-fold-body text-layout-options">
+                            <label className="paper-field">文字排版<select className="text-input" value={textPlacement} onChange={e => setTextPlacement(e.target.value as "free" | "lines")}><option value="free">自由排版</option><option value="lines">沿背景横线排版</option></select></label>
+                            <label className="paper-field">对齐规则<select className="text-input" value={textAlignment} onChange={e => setTextAlignment(e.target.value as NonNullable<TextSettings["alignment"]>)}><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option><option value="justify">两端对齐</option></select></label>
+                            <Toggle label="自动段落缩进" checked={paragraphIndent} onChange={setParagraphIndent} />
+                            {paragraphIndent && <label className="paper-field">首行缩进 / 字<DraftNumberInput className="text-input" type="number" value={indentChars} min={0} max={10} step={1} onChange={e => setIndentChars(Math.max(0, Math.min(10, Math.round(Number(e.target.value) || 0))))} /></label>}
+                            {textPlacement === "lines" && (background?.processed && background.guide_lines?.length ? <div className="paper-fields"><label>起始横线<select className="text-input" value={lineStart} onChange={e => setLineStart(Number(e.target.value))}>{background.guide_lines.map((line, i) => <option key={line.id} value={i}>第 {guideLineNumber(line, i)} 行</option>)}</select></label><label>离横线 / mm<DraftNumberInput className="text-input" type="number" value={lineOffset} min={0} max={10} step={0.1} onChange={e => setLineOffset(Number(e.target.value))} /></label></div> : <><p className="field-note">尚未导入带横线的纸张背景，当前按页边距均分预排。</p><button className="button full" onClick={() => importBackground("image")}>设置纸张背景</button></>)}
+                          </div>
+                        </details>
+                        <details className="sub-fold">
+                          <summary>字体规则与笔迹效果<ChevronRight size={13} /></summary>
+                          <div className="sub-fold-body">
+                            <label className="paper-field">字体规则<select className="text-input" value={fontRules.selected} onChange={e => setFontRules(r => ({ ...r, selected: e.target.value }))}><option value="">无抖动</option>{fontRules.rules.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+                            <button className="button full action-tile" onClick={() => setRulesOpen(true)}><Settings2 size={15} /><span>设置字体规则</span><ChevronRight size={14} /></button>
+                            {machineBusy && <p className="field-note">修改仅对下次插入生效，不影响当前任务</p>}
+                            {fontRules.selected && <><label className="paper-field">本次应用范围<select className="text-input" value={ruleScope} onChange={e => setRuleScope(e.target.value as "all" | "selection")}><option value="all">本次全部文字</option><option value="selection" disabled={!textSelection && ruleScope !== "selection"}>本次选中文字</option></select></label>{ruleScope === "selection" && <p className="field-note">{textSelection?.text === text ? `已选 ${textSelection.range[1] - textSelection.range[0]} 字（仅应用字符规则）` : "选区已失效，请重新选中文字"}</p>}</>}
+                            {fontMode === "regular" && (
+                              <Toggle
+                                checked={centerline}
+                                onChange={setCenterline}
+                                label="提取字体中心线"
+                              />
+                            )}
+                            {fontMode === "glyph" && <Toggle label="自动对齐基准线" checked={autoBaseline} onChange={setAutoBaseline} />}
+                            {fontMode === "glyph" && <Toggle label="同字笔画微差异" checked={strokeVariationEnabled} onChange={setStrokeVariationEnabled} />}
+                            {fontMode === "glyph" && strokeVariationEnabled && <>
+                              <label className="paper-field">差异强度 / %<DraftNumberInput className="text-input" type="number" value={strokeVariationPercent} min={1} max={15} step={1} onChange={e => setStrokeVariationPercent(Math.max(1, Math.min(15, Math.round(Number(e.target.value) || 8))))} /></label>
+                              <p className="field-note">随机微调同字大小、倾斜与落点，建议 10–15%</p>
+                            </>}
+                            {fontMode === "glyph" && <Toggle label="启用笔锋" checked={strokeTipEnabled} onChange={setStrokeTipEnabled} />}
+                            {fontMode === "glyph" && strokeTipEnabled && <>
+                              <label className="paper-field">笔锋样式<select className="text-input" value={strokeTipStyle} onChange={e => setStrokeTipStyle(e.target.value as "outline" | "taper")}><option value="outline">粗细锋（两端收尖轮廓）</option><option value="taper">单线尖锋（起收笔尖角）</option></select></label>
+                              <label className="paper-field">笔锋宽度 / mm<DraftNumberInput className="text-input" type="number" value={strokeTipWidth} min={0.05} max={2} step={0.05} onChange={e => setStrokeTipWidth(Math.max(0.05, Math.min(2, Number(e.target.value) || 0.5)))} /></label>
+                              <label className="paper-field">起锋长度（占笔画全长）<DraftNumberInput className="text-input" type="number" value={strokeTipStart} min={0} max={0.5} step={0.05} onChange={e => setStrokeTipStart(Math.max(0, Math.min(0.5, Number(e.target.value) || 0)))} /></label>
+                              <label className="paper-field">收锋长度（占笔画全长）<DraftNumberInput className="text-input" type="number" value={strokeTipEnd} min={0} max={0.5} step={0.05} onChange={e => setStrokeTipEnd(Math.max(0, Math.min(0.5, Number(e.target.value) || 0)))} /></label>
+                              <p className="field-note">粗细锋沿闭合轮廓书写（耗时约翻倍）；单线尖锋不增加路径数</p>
+                            </>}
+                          </div>
+                        </details>
                         {rulesOpen && <DocumentEditLock.Provider value={false}><FontRulesPanel library={fontRules} locked={!!busy} initialText={text || "山川与远方\n落笔皆有回响"} fonts={[
                           ...fonts.map(f => ({ id: `regular:${f.path}`, name: f.name })),
                           ...glyphFonts.map(f => ({ id: `glyph:${f.path}`, name: `${f.name} · 本地字库` })),
@@ -2698,38 +2812,6 @@ export default function App() {
                           const path = sample.font ? sample.font.slice(sample.font.indexOf(":") + 1) : fontMode === "glyph" ? glyphFont : font;
                           return composeText(rule, null, seed, { font_mode: mode, path, selections: sample.font ? [{ path, weight: 1 }] : legacySelection, text: sample.text });
                         }} onClose={() => setRulesOpen(false)} /></DocumentEditLock.Provider>}
-                        <div className="text-layout-options"><label className="paper-field">文字排版<select className="text-input" value={textPlacement} onChange={e => setTextPlacement(e.target.value as "free" | "lines")}><option value="free">自由排版</option><option value="lines">沿背景横线排版</option></select></label>
-                          <Toggle label="自动段落缩进" checked={paragraphIndent} onChange={setParagraphIndent} />
-                          {fontMode === "glyph" && <Toggle label="自动对齐基准线" checked={autoBaseline} onChange={setAutoBaseline} />}
-                          {fontMode === "glyph" && <Toggle label="同字笔画微差异" checked={strokeVariationEnabled} onChange={setStrokeVariationEnabled} />}
-                          {fontMode === "glyph" && strokeVariationEnabled && <label className="paper-field">差异强度 / %<DraftNumberInput className="text-input" type="number" value={strokeVariationPercent} min={1} max={15} step={1} onChange={e => setStrokeVariationPercent(Math.max(1, Math.min(15, Math.round(Number(e.target.value) || 8))))} /></label>}
-                          {fontMode === "glyph" && <p className="field-note">开启后同一个字每次出现略有不同：<b>整字大小与轻微倾斜</b>、每条笔画的长短和落点都会小幅随机变化。强度越大越明显（15% 时约 ±7.5% 大小、±3° 倾斜、±0.4mm 落点），骨架仍保留、字不会散；建议 10–15%。改动从下次生成文字起生效。</p>}
-                          {fontMode === "glyph" && <Toggle label="启用笔锋" checked={strokeTipEnabled} onChange={setStrokeTipEnabled} />}
-                          {fontMode === "glyph" && strokeTipEnabled && <>
-                            <label className="paper-field">笔锋样式<select className="text-input" value={strokeTipStyle} onChange={e => setStrokeTipStyle(e.target.value as "outline" | "taper")}><option value="outline">粗细锋（两端收尖的轮廓）</option><option value="taper">单线尖锋（起收笔尖角）</option></select></label>
-                            <label className="paper-field">笔锋宽度 / mm<DraftNumberInput className="text-input" type="number" value={strokeTipWidth} min={0.05} max={2} step={0.05} onChange={e => setStrokeTipWidth(Math.max(0.05, Math.min(2, Number(e.target.value) || 0.5)))} /></label>
-                            <label className="paper-field">起锋长度（占笔画全长）<DraftNumberInput className="text-input" type="number" value={strokeTipStart} min={0} max={0.5} step={0.05} onChange={e => setStrokeTipStart(Math.max(0, Math.min(0.5, Number(e.target.value) || 0)))} /></label>
-                            <label className="paper-field">收锋长度（占笔画全长）<DraftNumberInput className="text-input" type="number" value={strokeTipEnd} min={0} max={0.5} step={0.05} onChange={e => setStrokeTipEnd(Math.max(0, Math.min(0.5, Number(e.target.value) || 0)))} /></label>
-                            <p className="field-note">写字机笔尖宽度固定，笔锋靠路径形状模拟：<b>粗细锋</b>把每条笔画变成两端尖、中间略宽的闭合轮廓，机器沿轮廓走一圈，书写时间约翻倍；<b>单线尖锋</b>只在起笔加顿点、收笔加小挑，速度几乎不变。两种都保持「一条笔画进、一条笔画出」，选字与分组不受影响。改动从下次生成文字起生效。</p>
-                          </>}
-                          {paragraphIndent && <label className="paper-field">首行缩进 / 字<DraftNumberInput className="text-input" type="number" value={indentChars} min={0} max={10} step={1} onChange={e => setIndentChars(Math.max(0, Math.min(10, Math.round(Number(e.target.value) || 0))))} /></label>}
-                          <label className="paper-field">对齐规则<select className="text-input" value={textAlignment} onChange={e => setTextAlignment(e.target.value as NonNullable<TextSettings["alignment"]>)}><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option><option value="justify">两端对齐</option></select></label>
-                          {textPlacement === "lines" && (background?.processed && background.guide_lines?.length ? <div className="paper-fields"><label>起始横线<select className="text-input" value={lineStart} onChange={e => setLineStart(Number(e.target.value))}>{background.guide_lines.map((line, i) => <option key={line.id} value={i}>第 {guideLineNumber(line, i)} 行</option>)}</select></label><label>离横线 / mm<DraftNumberInput className="text-input" type="number" value={lineOffset} min={0} max={10} step={0.1} onChange={e => setLineOffset(Number(e.target.value))} /></label></div> : <><p className="field-note">当前页还没有纸张背景：现在按版面边距与行距均分预排，导入照片/PDF 背景并完成纸面定位后，再点一次「生成文字路径」即可贴合真实横线。</p><button className="button" onClick={() => importBackground("image")}>设置纸张背景</button></>)}
-                        </div>
-                        {fontMode === "regular" && (
-                          <>
-                            <Toggle
-                              checked={centerline}
-                              onChange={setCenterline}
-                              label="提取字体中心线"
-                            />
-                            <p className="field-note">
-                              {centerline
-                                ? "通过 AutoTrace 提取中心线，转换在后台完成。"
-                                : "使用标准字体轮廓，不依赖私有字体格式。"}
-                            </p>
-                          </>
-                        )}
                         <button
                           className="button primary full inline-submit"
                           disabled={!!busy}
@@ -2745,221 +2827,217 @@ export default function App() {
                       </>
                     ) : (
                       <>
-                        <button className="upload-zone" hidden={clipboardFiles.length > 0} disabled={readingClipboard} onClick={chooseFile}>
-                          <span>
-                            <Upload size={22} />
-                          </span>
-                          <strong>
-                            {source ? fileName(source) : "选择要书写的文件"}
-                          </strong>
-                          <small>SVG · PDF · PNG · JPEG · 轨迹 JSON</small>
-                        </button>
-                        <button className="button full" hidden={clipboardFiles.length > 0} disabled={readingClipboard || !!busy} onClick={() => void readClipboard()}>
-                          {readingClipboard ? "正在读取剪贴板…" : "从剪贴板读取图片或文件"}
-                        </button>
-                        {clipboardFiles.length > 0 && <ClipboardImport key={clipboardFiles.map(f => f.path).join("|")}
-                          files={clipboardFiles} disabled={machineBusy || !!busy}
-                          onUse={path => { setClipboardFiles([]); void useImportFile(path); }}
-                          onBrowse={() => void chooseFile()}
-                          onCancel={() => setClipboardFiles([])}
-                        />}
-                        {source && /\.pdf$/i.test(source) && (
-                          <div className="pdf-pages">
-                            <span>PDF 页面</span>
-                            <button
-                              className="icon-button"
-                              disabled={options.page <= 1 || !!busy}
-                              onClick={() =>
-                                setOptions((o) => ({ ...o, page: o.page - 1 }))
-                              }
+                        <div className="panel-group">
+                          <button className="upload-zone" hidden={clipboardFiles.length > 0} disabled={readingClipboard} onClick={chooseFile}>
+                            <span>
+                              <Upload size={20} />
+                            </span>
+                            <strong>
+                              {source ? fileName(source) : "选择要书写的文件"}
+                            </strong>
+                            <small>SVG · PDF · PNG · JPEG · 轨迹 JSON</small>
+                          </button>
+                          <button className="button full" hidden={clipboardFiles.length > 0} disabled={readingClipboard || !!busy} onClick={() => void readClipboard()}>
+                            {readingClipboard ? "正在读取剪贴板…" : "从剪贴板读取图片或文件"}
+                          </button>
+                          {clipboardFiles.length > 0 && <ClipboardImport key={clipboardFiles.map(f => f.path).join("|")}
+                            files={clipboardFiles} disabled={machineBusy || !!busy}
+                            onUse={path => { setClipboardFiles([]); void useImportFile(path); }}
+                            onBrowse={() => void chooseFile()}
+                            onCancel={() => setClipboardFiles([])}
+                          />}
+                          {source && /\.pdf$/i.test(source) && (
+                            <div className="pdf-pages">
+                              <span>PDF 页面</span>
+                              <button
+                                className="icon-button"
+                                disabled={options.page <= 1 || !!busy}
+                                onClick={() =>
+                                  setOptions((o) => ({ ...o, page: o.page - 1 }))
+                                }
+                              >
+                                <ArrowLeft size={14} />
+                              </button>
+                              <DraftNumberInput
+                                type="number"
+                                value={options.page}
+                                min={1}
+                                max={pageCount || 10000}
+                                onChange={(e) =>
+                                  setOptions((o) => ({
+                                    ...o,
+                                    page: Math.max(
+                                      1,
+                                      Math.min(
+                                        pageCount || 10000,
+                                        Number(e.target.value) || 1,
+                                      ),
+                                    ),
+                                  }))
+                                }
+                              />
+                              <span>/ {pageCount || "—"}</span>
+                              <button
+                                className="icon-button"
+                                disabled={
+                                  options.page >= (pageCount || 10000) || !!busy
+                                }
+                                onClick={() =>
+                                  setOptions((o) => ({ ...o, page: o.page + 1 }))
+                                }
+                              >
+                                <ArrowRight size={14} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <div className="panel-group panel-group-divided">
+                          <Field label="转换预设">
+                            <select
+                              className="full-select"
+                              value={preset}
+                              onChange={(e) => applyPreset(e.target.value)}
                             >
-                              <ArrowLeft size={14} />
-                            </button>
-                            <DraftNumberInput
-                              type="number"
-                              value={options.page}
+                              <option value="180-default">
+                                阈值 180 · 默认拟合
+                              </option>
+                              <option value="128-default">
+                                阈值 128 · 默认拟合
+                              </option>
+                              <option value="180-conservative">
+                                阈值 180 · 保守拟合
+                              </option>
+                              <option value="custom">自定义参数</option>
+                            </select>
+                          </Field>
+                          <div className="threshold-row">
+                            <span>
+                              二值化阈值 <strong>{options.threshold}</strong>
+                            </span>
+                            <input
+                              type="range"
                               min={1}
-                              max={pageCount || 10000}
+                              max={254}
+                              value={options.threshold}
                               onChange={(e) =>
                                 setOptions((o) => ({
                                   ...o,
-                                  page: Math.max(
-                                    1,
-                                    Math.min(
-                                      pageCount || 10000,
-                                      Number(e.target.value) || 1,
-                                    ),
-                                  ),
+                                  threshold: Number(e.target.value),
                                 }))
                               }
                             />
-                            <span>/ {pageCount || "—"}</span>
-                            <button
-                              className="icon-button"
-                              disabled={
-                                options.page >= (pageCount || 10000) || !!busy
-                              }
-                              onClick={() =>
-                                setOptions((o) => ({ ...o, page: o.page + 1 }))
-                              }
-                            >
-                              <ArrowRight size={14} />
-                            </button>
                           </div>
-                        )}
-                        <Field label="转换预设">
-                          <select
-                            className="full-select"
-                            value={preset}
-                            onChange={(e) => applyPreset(e.target.value)}
-                          >
-                            <option value="180-default">
-                              阈值 180 · 默认拟合
-                            </option>
-                            <option value="128-default">
-                              阈值 128 · 默认拟合
-                            </option>
-                            <option value="180-conservative">
-                              阈值 180 · 保守拟合
-                            </option>
-                            <option value="custom">自定义参数</option>
-                          </select>
-                        </Field>
-                        <div className="threshold-row">
-                          <span>
-                            二值化阈值 <strong>{options.threshold}</strong>
-                          </span>
-                          <input
-                            type="range"
-                            min={1}
-                            max={254}
-                            value={options.threshold}
-                            onChange={(e) =>
-                              setOptions((o) => ({
-                                ...o,
-                                threshold: Number(e.target.value),
-                              }))
+                          <Toggle
+                            checked={options.conservative}
+                            onChange={(v) =>
+                              applyPreset(v ? "180-conservative" : "180-default")
                             }
+                            label="保守拟合模式"
                           />
-                          <small>默认 180，适用于 PDF 与图片</small>
                         </div>
-                        <Toggle
-                          checked={options.conservative}
-                          onChange={(v) =>
-                            applyPreset(v ? "180-conservative" : "180-default")
-                          }
-                          label="保守拟合模式"
-                        />
-                        <details className="advanced-trace">
+                        <details className="sub-fold">
                           <summary>
-                            <Settings2 size={14} />
                             高级转换参数
-                            <ChevronDown size={13} />
+                            <ChevronRight size={13} />
                           </summary>
-                          <p className="field-note">
-                            当前生效：预平滑{" "}
-                            {options.conservative
-                              ? 0
-                              : options.filter_iterations}{" "}
-                            次；曲线误差{" "}
-                            {options.conservative
-                              ? 0.5
-                              : options.error_threshold}{" "}
-                            px；直线误差{" "}
-                            {options.conservative
-                              ? 0.5
-                              : options.line_threshold}{" "}
-                            px。
-                          </p>
-                          <div className="field-grid">
-                            {(
-                              [
-                                {
-                                  key: "filter_iterations",
-                                  label: "预平滑次数",
-                                  max: 20,
-                                  step: 1,
-                                  unit: "次",
-                                },
-                                {
-                                  key: "error_threshold",
-                                  label: "曲线拟合误差",
-                                  max: 20,
-                                  step: 0.1,
-                                  unit: "px",
-                                },
-                                {
-                                  key: "line_threshold",
-                                  label: "直线判定误差",
-                                  max: 20,
-                                  step: 0.1,
-                                  unit: "px",
-                                },
-                                {
-                                  key: "despeckle_level",
-                                  label: "去斑等级",
-                                  max: 20,
-                                  step: 1,
-                                  unit: "级",
-                                },
-                              ] as const
-                            ).map((item) => (
+                          <div className="sub-fold-body">
+                            <p className="field-note">
+                              生效：平滑 {options.conservative ? 0 : options.filter_iterations} 次 · 曲线 {options.conservative ? 0.5 : options.error_threshold} px · 直线 {options.conservative ? 0.5 : options.line_threshold} px
+                            </p>
+                            <div className="field-grid">
+                              {(
+                                [
+                                  {
+                                    key: "filter_iterations",
+                                    label: "预平滑次数",
+                                    max: 20,
+                                    step: 1,
+                                    unit: "次",
+                                  },
+                                  {
+                                    key: "error_threshold",
+                                    label: "曲线拟合误差",
+                                    max: 20,
+                                    step: 0.1,
+                                    unit: "px",
+                                  },
+                                  {
+                                    key: "line_threshold",
+                                    label: "直线判定误差",
+                                    max: 20,
+                                    step: 0.1,
+                                    unit: "px",
+                                  },
+                                  {
+                                    key: "despeckle_level",
+                                    label: "去斑等级",
+                                    max: 20,
+                                    step: 1,
+                                    unit: "级",
+                                  },
+                                ] as const
+                              ).map((item) => (
+                                <NumberField
+                                  key={item.key}
+                                  label={item.label}
+                                  value={options[item.key]}
+                                  onChange={(v) => {
+                                    setCustomFit(true);
+                                    setOptions((o) => ({
+                                      ...o,
+                                      conservative: false,
+                                      [item.key]:
+                                        item.step === 1 ? Math.round(v) : v,
+                                    }));
+                                  }}
+                                  min={item.step === 1 ? 0 : 0.01}
+                                  max={item.max}
+                                  step={item.step}
+                                  unit={item.unit}
+                                />
+                              ))}
                               <NumberField
-                                key={item.key}
-                                label={item.label}
-                                value={options[item.key]}
-                                onChange={(v) => {
-                                  setCustomFit(true);
-                                  setOptions((o) => ({
-                                    ...o,
-                                    conservative: false,
-                                    [item.key]:
-                                      item.step === 1 ? Math.round(v) : v,
-                                  }));
-                                }}
-                                min={item.step === 1 ? 0 : 0.01}
-                                max={item.max}
-                                step={item.step}
-                                unit={item.unit}
+                                label="栅格分辨率"
+                                value={options.dpi}
+                                onChange={(v) =>
+                                  setOptions((o) => ({ ...o, dpi: v }))
+                                }
+                                min={36}
+                                max={1200}
+                                unit="dpi"
                               />
-                            ))}
-                            <NumberField
-                              label="栅格分辨率"
-                              value={options.dpi}
-                              onChange={(v) =>
-                                setOptions((o) => ({ ...o, dpi: v }))
-                              }
-                              min={36}
-                              max={1200}
-                              unit="dpi"
-                            />
-                            <NumberField
-                              label="路径展平误差"
-                              value={options.tolerance_mm}
-                              onChange={(v) =>
-                                setOptions((o) => ({ ...o, tolerance_mm: v }))
-                              }
-                              min={0.005}
-                              max={1}
-                              step={0.005}
-                            />
+                              <NumberField
+                                label="路径展平误差"
+                                value={options.tolerance_mm}
+                                onChange={(v) =>
+                                  setOptions((o) => ({ ...o, tolerance_mm: v }))
+                                }
+                                min={0.005}
+                                max={1}
+                                step={0.005}
+                              />
+                            </div>
                           </div>
-                          <p className="field-note">
-                            拟合误差以像素计，路径展平误差以毫米计。调整拟合字段后使用自定义参数。
-                          </p>
                         </details>
-                        <button
-                          className="comparison-link"
-                          onClick={() => setModal("comparison")}
-                        >
-                          <Layers3 size={14} />
-                          查看参数对照
-                          <ChevronRight size={13} />
-                        </button>
-                        <p className="field-note">
-                          阈值增大可保留浅墨，也可能引入噪声；线条更顺不代表没有漏笔。
-                        </p>
-                        <button className="button full" disabled={!!busy || machineBusy} onClick={() => setInkFontOpen(true)}><BookOpen size={15} />识别手写并录入 OpenInk 字库</button>
+                        <div className="action-stack panel-group-divided">
+                          <button
+                            className="button full action-tile"
+                            onClick={() => setModal("comparison")}
+                          >
+                            <Layers3 size={15} />
+                            <span>查看参数对照</span>
+                            <ChevronRight size={14} />
+                          </button>
+                          <button
+                            className="button full action-tile"
+                            disabled={!!busy || machineBusy}
+                            onClick={() => setInkFontOpen(true)}
+                          >
+                            <BookOpen size={15} />
+                            <span>识别手写并录入字库</span>
+                            <ChevronRight size={14} />
+                          </button>
+                        </div>
                         <button
                           className="button primary full inline-submit"
                           disabled={!source || !!busy}
@@ -2978,12 +3056,6 @@ export default function App() {
                       </>
                     )}
                   </Section>
-                  <div className="tip-card">
-                    <span className="tip-dot" />
-                    <p>
-                      素材可反复插入，已有内容保留。框选路径后移动、缩放或旋转；单击字的空白处或双击笔画即可选中整字，<kbd>Shift</kbd> 拖拽加选、<kbd>Alt</kbd> 拖拽减选；图片与 PDF 支持中心线提取。
-                    </p>
-                  </div>
                 </div>
                 </div>
                 <div className="left-action" hidden={leftTab !== "materials"}>
@@ -3011,46 +3083,56 @@ export default function App() {
               </fieldset>
             </aside>
             <section className="canvas-panel">
-              <div className="canvas-toolbar">
+              <div
+                className="canvas-toolbar"
+                onMouseMove={(e) => showToolbarTip(e.currentTarget, e.target, e.clientX, e.clientY)}
+                onMouseLeave={() => setToolbarTip(null)}
+                onFocusCapture={(e) => showToolbarTip(e.currentTarget, e.target)}
+                onBlurCapture={() => setToolbarTip(null)}
+              >
                 <div className="canvas-edit-tools" role="group" aria-label="画布编辑工具">
-                  <button className={`icon-button canvas-tool ${canvasTool === "select" && !selectingAlignmentPoint ? "selected" : ""}`} aria-label="选择" aria-pressed={canvasTool === "select" && !selectingAlignmentPoint} title="选择：选择或移动笔画" onClick={() => { setSelectingAlignmentPoint(false); setCanvasTool("select"); }}><MousePointer2 size={17} /></button>
-                  <button className={`icon-button canvas-tool ${canvasTool === "pan" ? "selected" : ""}`} aria-label="拖动" aria-pressed={canvasTool === "pan"} title="拖动：拖动画布（也可按住空格）" onClick={() => { setSelectingAlignmentPoint(false); setCanvasTool("pan"); }}><Hand size={17} /></button>
-                  <button className={`icon-button canvas-tool ${selectingAlignmentPoint ? "selected" : ""}`} aria-label="设置定位点1" aria-pressed={selectingAlignmentPoint} disabled={machineBusy || !!busy || registrationLocked || inkFontOpen || !!paperWizard} title="设置定位点1：在纸张上选择定位点1，然后在纸面定位中对准并确认" onClick={() => { setCanvasTool("select"); setSelectingAlignmentPoint(value => !value); }}><Crosshair size={17} /></button>
+                  <button className={`icon-button canvas-tool ${canvasTool === "select" && !selectingAlignmentPoint ? "selected" : ""}`} aria-label="选择" aria-pressed={canvasTool === "select" && !selectingAlignmentPoint} title="选择：选择或移动笔画" data-tip="选择：框选或移动笔画" onClick={() => { setSelectingAlignmentPoint(false); setCanvasTool("select"); }}><MousePointer2 size={17} /></button>
+                  <button className={`icon-button canvas-tool ${canvasTool === "pan" ? "selected" : ""}`} aria-label="拖动" aria-pressed={canvasTool === "pan"} title="拖动：拖动画布（也可按住空格）" data-tip="拖动：拖动画布（按住空格）" onClick={() => { setSelectingAlignmentPoint(false); setCanvasTool("pan"); }}><Hand size={17} /></button>
+                  <button className={`icon-button canvas-tool ${selectingAlignmentPoint ? "selected" : ""}`} aria-label="设置定位点1" aria-pressed={selectingAlignmentPoint} disabled={machineBusy || !!busy || registrationLocked || inkFontOpen || !!paperWizard} title="设置定位点1：在纸张上选择定位点1，然后在纸面定位中对准并确认" data-tip="设置定位点 1：在纸面点击指定对位原点" onClick={() => { setCanvasTool("select"); setSelectingAlignmentPoint(value => !value); }}><Crosshair size={17} /></button>
                   <span className="tool-divider" />
                   {activeEditor.toolbar}
                 </div>
                 <div className="transform-tools">
-                  <RotateCw size={15} />
-                  <DraftNumberInput
-                    aria-label="笔迹旋转角度" title="旋转实际书写笔迹"
-                    type="number"
-                    value={rotation}
-                    disabled={machineBusy || !!busy || inkFontOpen}
-                    onChange={(e) =>
-                      changeRotation(Number(e.target.value) || 0)
-                    }
-                  />
-                  <span>°</span>
+                  <span className="tool-tip-group" data-tip="笔迹旋转角度：旋转实际书写方向">
+                    <RotateCw size={15} />
+                    <DraftNumberInput
+                      aria-label="笔迹旋转角度"
+                      type="number"
+                      value={rotation}
+                      disabled={machineBusy || !!busy || inkFontOpen}
+                      onChange={(e) =>
+                        changeRotation(Number(e.target.value) || 0)
+                      }
+                    />
+                    <span>°</span>
+                  </span>
                   <span className="tool-divider" />
-                  <ZoomIn size={15} />
-                  <DraftNumberInput
-                    aria-label="路径缩放"
-                    type="number"
-                    value={scale}
-                    disabled={machineBusy || !!busy || inkFontOpen}
-                    min={0.01}
-                    max={10}
-                    step={0.05}
-                    onChange={(e) =>
-                      changeScale(
-                        Math.min(
-                          10,
-                          Math.max(0.01, Number(e.target.value) || 0.01),
-                        ),
-                      )
-                    }
-                  />
-                  <span>×</span>
+                  <span className="tool-tip-group" data-tip="路径缩放倍数：等比放大或缩小笔迹">
+                    <ZoomIn size={15} />
+                    <DraftNumberInput
+                      aria-label="路径缩放"
+                      type="number"
+                      value={scale}
+                      disabled={machineBusy || !!busy || inkFontOpen}
+                      min={0.01}
+                      max={10}
+                      step={0.05}
+                      onChange={(e) =>
+                        changeScale(
+                          Math.min(
+                            10,
+                            Math.max(0.01, Number(e.target.value) || 0.01),
+                          ),
+                        )
+                      }
+                    />
+                    <span>×</span>
+                  </span>
                 </div>
                 <div className="canvas-tools">
                   <button
@@ -3059,7 +3141,7 @@ export default function App() {
                       !document || machineBusy || !!busy || inkFontOpen
                     }
                     onClick={fitToPage}
-                    title="按墨迹范围适配当前页面，不限制机器运动范围"
+                    data-tip="适配画布：按墨迹范围缩放至当前页内"
                   >
                     适配画布
                   </button>
@@ -3067,7 +3149,8 @@ export default function App() {
                     className={
                       showMargins ? "icon-button selected" : "icon-button"
                     }
-                    title="显示辅助线"
+                    aria-label="显示辅助线"
+                    data-tip="辅助线：显示或隐藏页边距与行线"
                     onClick={() => setShowMargins(!showMargins)}
                   >
                     <Layers3 size={16} />
@@ -3075,7 +3158,8 @@ export default function App() {
 
                   <button
                     className="icon-button"
-                    title="笔迹逆时针旋转（改变书写方向）"
+                    aria-label="笔迹逆时针旋转 90°"
+                    data-tip="逆时针旋转 90°（改变实际书写方向）"
                     disabled={machineBusy || !!busy || inkFontOpen}
                     onClick={() => changeRotation(rotation - 90)}
                   >
@@ -3083,6 +3167,15 @@ export default function App() {
                   </button>
                 </div>
               </div>
+              {toolbarTip && (
+                <div
+                  className="toolbar-tooltip"
+                  role="tooltip"
+                  style={{ left: toolbarTip.x, top: toolbarTip.y }}
+                >
+                  {toolbarTip.text}
+                </div>
+              )}
               <div className="paper-host" ref={paperHost}>
                 <div className="paper-corner-host" ref={setPaperCornerHost} hidden={!paperWizard || paperStage !== 1} />
                 <div hidden={!!paperWizard && paperStage === 1} className={`paper-scroll ${pan.panActive ? "pan-ready" : ""} ${pan.panning ? "panning" : ""}`} tabIndex={0} aria-label="画布视图区" {...pan.bind}>
@@ -3174,9 +3267,9 @@ export default function App() {
                         <div className="empty-pen">
                           <PenLine size={30} strokeWidth={1.2} />
                         </div>
-                        <strong>每一份作品，从这里开始</strong>
+                        <strong>空白画布</strong>
                         <span>
-                          输入文字或导入文件
+                          在左侧输入文字或导入文件
                           <br />
                           生成可书写的真实路径
                         </span>
@@ -3240,6 +3333,7 @@ export default function App() {
               </div>
               <div className="canvas-bottom">
                 {activeEditor.historyToolbar}
+                <span className="tool-divider" />
                 <div className="view-rotation" role="group" aria-label="纸张摆放方向">
                   <span>画布</span>
                   <button className="icon-button" title="画布逆时针旋转 90°" aria-label="画布逆时针旋转 90°" disabled={machineBusy || !!busy || registrationLocked || !!paperWizard} onClick={() => void changePaperAngle(viewRotation - 90)}><RotateCcw size={15} /></button>
@@ -3292,19 +3386,20 @@ export default function App() {
               <div className="panel-scroll" ref={rightScroll}>
                 <div className="workspace-tab-content section selection-properties" hidden={rightTab !== "properties"}>
                   {!paperGuideEditor && preparedDoc && editor.selection.length > 0 && <BatchAssignment document={preparedDoc} selection={editor.selection} disabled={!editPolicy.canEditDocument || !!busy || inkFontOpen} onAssign={assignSelectionToBatch} />}
-                  {activeEditor.inspector || <div className="selection-empty"><strong>选区变换</strong><p className="field-note">在画布中选择路径后，可在这里编辑位置、尺寸和旋转。</p></div>}
+                  {activeEditor.inspector || <div className="selection-empty"><strong>选区变换</strong><p className="field-note">选中画布路径后调整位置、尺寸与旋转</p></div>}
                 </div>
                 <div className="workspace-tab-content" hidden={rightTab !== "planning"}>
-                {preparedDoc && <Section icon={<Layers size={17} />} title={`第 ${canvasPage + 1} 页 · 任务批次`}><BatchPanel document={preparedDoc} current={currentBatch.id} written={writtenIds} disabled={!editPolicy.canEditDocument || !!busy || inkFontOpen || !!paperWizard} selection={editor.selection} review={batchReview.has(reviewKey)} onSelect={setSelectedBatch} onAssign={assignSelectionToBatch} onChange={changeBatches} onReview={() => { if (editingBlocked()) return; setBatchReview(old => { const next = new Set(old); next.delete(reviewKey); return next; }); }} /></Section>}
+                {preparedDoc && <Section icon={<Layers size={16} />} title={`第 ${canvasPage + 1} 页 · 任务批次`} collapsible defaultOpen><BatchPanel document={preparedDoc} current={currentBatch.id} written={writtenIds} disabled={!editPolicy.canEditDocument || !!busy || inkFontOpen || !!paperWizard} selection={editor.selection} review={batchReview.has(reviewKey)} onSelect={setSelectedBatch} onAssign={assignSelectionToBatch} onChange={changeBatches} onReview={() => { if (editingBlocked()) return; setBatchReview(old => { const next = new Set(old); next.delete(reviewKey); return next; }); }} /></Section>}
                 {visibleRoute && routeInspection && <p className="field-note" role="status">第 {routeInspection.index} 笔 · {routeInspection.kind} · ({routeInspection.from.x.toFixed(2)}, {routeInspection.from.y.toFixed(2)}) → ({routeInspection.to.x.toFixed(2)}, {routeInspection.to.y.toFixed(2)}) · {routeInspection.distance.toFixed(2)} mm</p>}
-                <Section icon={<PenLine size={17} />} title="线路规划">
-                      <button className="button" disabled={!!busy || !preparedDoc?.strokes.length} onClick={optimizeRoute}>重新计算走线</button>
-                      <button className="button" disabled={machineBusy || !preparedDoc?.strokes.length} onClick={compareRouteOptions}>优化书写对照</button>
+                <Section icon={<PenLine size={16} />} title="线路规划" collapsible defaultOpen>
+                      <div className="action-row">
+                        <button className="button" disabled={!!busy || !preparedDoc?.strokes.length} onClick={optimizeRoute}>重新计算走线</button>
+                        <button className="button" disabled={machineBusy || !preparedDoc?.strokes.length} onClick={compareRouteOptions}>优化书写对照</button>
+                      </div>
                       <fieldset className="panel-fieldset" disabled={machineBusy}>
                         <Toggle checked={optimizeTrajectory} onChange={setOptimizeTrajectory} label="优化轨迹" />
                         <Toggle checked={allowReverse} onChange={setAllowReverse} label="允许调整单条路径方向" />
                       </fieldset>
-                      <p className="field-note">{optimizeTrajectory ? "仅优化笔序和方向，不合并笔画。" : "保留画布原笔顺；需要时再开启轨迹优化。"}合并连写请单独比较并选择书写方案。</p>
                       {!!routeStrokeCount && <div className="route-inspector">
                         <label className="field-label" htmlFor="route-stroke-index">定位笔序 · 共 {routeStrokeCount} 笔</label>
                         <div className="route-step-controls">
@@ -3315,16 +3410,17 @@ export default function App() {
                           <button className="button" onClick={() => selectRouteStroke(routeInspection?.index || 1)}>定位</button>
                           <button className="button" disabled={(routeInspection?.index || 1) >= routeStrokeCount} onClick={() => selectRouteStroke((routeInspection?.index || 1) + 1)}>下一笔</button>
                         </div>
-                        {routeInspection && <p className="field-note" role="status">第 {routeInspection.index} 笔已高亮 · {routeInspection.kind} · 画布长度 {routeInspection.distance.toFixed(2)} mm；箭头指向实际书写方向</p>}
+                        {routeInspection && <p className="field-note" role="status">第 {routeInspection.index} 笔 · {routeInspection.kind} · {routeInspection.distance.toFixed(2)} mm</p>}
                       </div>}
-                      <p className="field-note" role="status">{route.status === "planning" ? "正在准备走线…" : route.status === "error" ? `走线规划失败：${route.error}，请重新计算` : visibleRoute ? `${optimizeTrajectory ? "轨迹优化" : "原笔顺"}：空移 ${visibleRoute.before_distance_mm.toFixed(1)} → ${visibleRoute.after_distance_mm.toFixed(1)} mm；按笔序定位查看单笔方向` : "插入素材后准备走线"}</p>
-                      {!automaticOrigin && registration.matrix && <p className="field-note">按画布坐标排序，空移长度按三点校准后的实际路径计算。</p>}
+                      <p className="field-note" role="status">{route.status === "planning" ? "正在准备走线…" : route.status === "error" ? `走线规划失败：${route.error}` : visibleRoute ? `${optimizeTrajectory ? "轨迹优化" : "原笔顺"}：空移 ${visibleRoute.before_distance_mm.toFixed(1)} → ${visibleRoute.after_distance_mm.toFixed(1)} mm` : "插入素材后准备走线"}</p>
                 </Section>
                 </div>
                 <div className="workspace-tab-content" hidden={rightTab !== "machine"}>
                 <Section
-                  icon={<Usb size={17} />}
+                  icon={<Usb size={16} />}
                   title="设备连接"
+                  collapsible
+                  defaultOpen
                   aside={
                     <span
                       className={`small-status ${connected ? "online" : ""}`}
@@ -3407,7 +3503,7 @@ export default function App() {
                     baud
                   </div>
                 </Section>
-                <Section icon={<MousePointer2 size={17} />} title="手动控制">
+                <Section icon={<MousePointer2 size={16} />} title="手动控制" collapsible defaultOpen>
                   <div className="speed-row">
                     <span>
                       <i className="speed-dot travel" />
@@ -3522,9 +3618,7 @@ export default function App() {
                     </button>
                   </div>
                 </Section>
-                <Section icon={<MousePointer2 size={17} />} title="机器移动">
-                  <details className="position-details">
-                    <summary>指定位置与电动返回</summary>
+                <Section icon={<Crosshair size={16} />} title="指定位置与电动返回" collapsible defaultOpen={false}>
                     <button className="button full" disabled={!canJog || !!busy || registrationLocked || !!paperWizard} title="先将笔尖对准定位点1；点击后自动抬笔并确认对位，不移动 XY" onClick={() => void alignTipToFirstPoint()}>将笔尖设定在定位点1</button>
                   <fieldset
                     className="calibration-controls"
@@ -3544,38 +3638,36 @@ export default function App() {
                         onChange={setTargetCanvasY}
                       />
                     </div>
-                    <button
-                      className="button"
-                      disabled={!canJog || !confirmedOrigin}
-                      onClick={() =>
-                        issuePositioning({
-                          type: "move_to",
-                          canvas_x: scene.inverse({ x: targetCanvasX, y: targetCanvasY }).x,
-                          canvas_y: scene.inverse({ x: targetCanvasX, y: targetCanvasY }).y,
-                          feed: travelFeed,
-                        })
-                      }
-                    >
-                      移动到指定点
-                    </button>
-                    <button
-                      className="button"
-                      disabled={!canJog || !confirmedOrigin}
-                      onClick={() =>
-                        issuePositioning({ type: "return_origin" })
-                      }
-                    >
-                      返回定位点1
-                    </button>
-                    <p className="field-note">
-                      先抬笔，再移动到软件机器坐标的指定位置或已确认的定位点1。
-                    </p>
+                    <div className="action-row">
+                      <button
+                        className="button"
+                        disabled={!canJog || !confirmedOrigin}
+                        onClick={() =>
+                          issuePositioning({
+                            type: "move_to",
+                            canvas_x: scene.inverse({ x: targetCanvasX, y: targetCanvasY }).x,
+                            canvas_y: scene.inverse({ x: targetCanvasX, y: targetCanvasY }).y,
+                            feed: travelFeed,
+                          })
+                        }
+                      >
+                        移动到指定点
+                      </button>
+                      <button
+                        className="button"
+                        disabled={!canJog || !confirmedOrigin}
+                        onClick={() =>
+                          issuePositioning({ type: "return_origin" })
+                        }
+                      >
+                        返回定位点1
+                      </button>
+                    </div>
                   </fieldset>
-                  </details>
                 </Section>
                 </div>
                 <div className="workspace-tab-content" hidden={rightTab !== "writing"}>
-                <Section icon={<Settings2 size={17} />} title="书写参数">
+                <Section icon={<Settings2 size={16} />} title="书写参数" collapsible defaultOpen>
                   <div className="speed-row">
                     <span>
                       <i className="speed-dot ink" />
@@ -3616,7 +3708,7 @@ export default function App() {
                       <small>mm</small>
                     </div>
                   </div>
-                  <p className="field-note">落笔下探可调 2–10 mm，默认 4 mm。仅调整作业参数，不修改固件设置。</p>
+                  <p className="field-note">范围 2–10 mm（默认 4 mm），不修改固件</p>
                 </Section>
                 </div>
               </div>
@@ -3648,12 +3740,13 @@ export default function App() {
                     });
                   }}>第 {canvasPage + 1} 页 · 第 {Math.max(1, pageBatches.findIndex(b => b.id === currentBatch.id) + 1)} / {pageBatches.length || 1} 批 · {currentBatch.name}</button>
                   <button
-                    className="button full code-button"
+                    className="button full action-tile code-button"
                     disabled={!document || !!busy}
                     onClick={sourceCode}
                   >
-                    <Code2 size={16} />
-                    预览 CNC / G-code <ChevronRight size={14} />
+                    <Code2 size={15} />
+                    <span>预览 CNC / G-code</span>
+                    <ChevronRight size={14} />
                   </button>
                   <button
                     className="button primary full start-button"
@@ -3665,23 +3758,25 @@ export default function App() {
                   </button>
                   {runReason && !running && (
                     <div className="run-readiness">
-                      <span>{runReason}</span>
-                      {!connected && <button onClick={() => { setRightOpen(true); setRightTab("machine"); }}>连接设备</button>}
-                      {canPen &&
-                        positionKnown &&
-                        Math.abs(status.position![2]) > 0.05 && (
-                          <button onClick={() => command({ type: "pen_up" })}>
-                            抬笔 Z0
+                      <span className="run-readiness-text"><i />{runReason}</span>
+                      <span className="run-readiness-actions">
+                        {!connected && <button onClick={() => { setRightOpen(true); setRightTab("machine"); }}>连接设备</button>}
+                        {canPen &&
+                          positionKnown &&
+                          Math.abs(status.position![2]) > 0.05 && (
+                            <button onClick={() => command({ type: "pen_up" })}>
+                              抬笔 Z0
+                            </button>
+                          )}
+                        {exceeds && document && (
+                          <button
+                            disabled={!!busy || inkFontOpen}
+                            onClick={fitToPage}
+                          >
+                            适配画布
                           </button>
                         )}
-                      {exceeds && document && (
-                        <button
-                          disabled={!!busy || inkFontOpen}
-                          onClick={fitToPage}
-                        >
-                          适配画布
-                        </button>
-                      )}
+                      </span>
                     </div>
                   )}
                   <div className="task-buttons">
@@ -3752,19 +3847,40 @@ export default function App() {
             </aside>
           </main>
           <footer className="statusbar">
-            <div className={error ? "status-message error" : "status-message"}>
-              {busy ? (
-                <LoaderCircle size={13} className="spin" />
-              ) : error ? (
-                <HelpCircle size={13} />
-              ) : (
-                <Check size={13} />
-              )}
-              <span>{busy ? `${busy}…` : message}</span>
+            <div className="statusbar-left">
+              <span className="status-version">v{appVersion}</span>
+              <span className="footer-divider" />
+              <div className={error ? "status-message error" : "status-message"}>
+                {busy ? (
+                  <LoaderCircle size={13} className="spin" />
+                ) : error ? (
+                  <HelpCircle size={13} />
+                ) : (
+                  <Check size={13} />
+                )}
+                <span>{busy ? `${busy}…` : message}</span>
+              </div>
             </div>
-            <div>
-              <span className="privacy-dot" />
-              本地处理 <span className="footer-divider" /> v{appVersion}
+            <div className="statusbar-right">
+              {!desktop && (
+                <>
+                  <span className="status-preview-note">浏览器预览</span>
+                  <span className="footer-divider" />
+                </>
+              )}
+              <span className="status-local">
+                <span className="privacy-dot" />
+                本地处理
+              </span>
+              <span className="footer-divider" />
+              <button
+                className={`connection-badge ${connected ? "online" : ""}`}
+                onClick={() => { setRightOpen(true); setRightTab("machine"); }}
+                title="打开设备连接与控制"
+              >
+                <i />
+                {connected ? `${connected} 已连接` : "设备未连接"}
+              </button>
             </div>
           </footer>
         </div>
@@ -3787,7 +3903,6 @@ export default function App() {
             >
               <div className="modal-heading">
                 <div>
-                  <span className="eyebrow">OPENINK STUDIO</span>
                   <h2>
                     {modal === "route-comparison" ? "优化书写对照" : modal === "code"
                       ? "CNC / G-code 源码"

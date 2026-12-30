@@ -132,8 +132,8 @@ export function FontRulesPanel({ library, locked, onSave, onPreview, onClose, fo
         <p className="field-note">规则应用于全部预览文本；此处试用字体和文字不改变主界面的插入设置。</p>
         <div className="font-preview-paper" aria-busy={previewBusy}>
           {preview && box ? <svg role="img" aria-label="当前字体与规则的真实路径预览，虚线为排字基准线" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={{ opacity: previewBusy || error || previewError ? .5 : 1 }}>
-            {preview.guides.map((g, i) => <line key={i} x1={g.start[0]} y1={g.start[1]} x2={g.end[0]} y2={g.end[1]} stroke="#a49ac7" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="4 4" />)}
-            {preview.document.strokes.map((stroke, i) => <polyline key={i} points={stroke.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#30364d" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />)}
+            {preview.guides.map((g, i) => <line key={i} x1={g.start[0]} y1={g.start[1]} x2={g.end[0]} y2={g.end[1]} stroke="#9ca3af" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="4 4" />)}
+            {preview.document.strokes.map((stroke, i) => <polyline key={i} points={stroke.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#171717" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />)}
           </svg> : <p className="field-note">{previewBusy ? "正在生成当前输入的文字…" : "选择字体并输入文字后，这里自动预览。"}</p>}
         </div>
         {previewError && <div role="alert"><p className="inline-error">{previewError}</p><button className="button" disabled={locked || !!error || previewBusy} onClick={() => setRetry(n => n + 1)}>重试预览</button></div>}
