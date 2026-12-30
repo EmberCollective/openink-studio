@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing version tag to publish
+        description: Existing version tag to build and publish
         required: true
         type: string
 
@@ -17,11 +17,19 @@ concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
+env:
+  AUTOTRACE_VERSION: 0.40.2
+  AUTOTRACE_WIN64_URL: https://github.com/autotrace/autotrace/releases/download/0.40.2/autotrace-0.40.2-win64-setup.exe
+  AUTOTRACE_WIN64_SHA256: 5aa11c789eca6600f161943a91318fa0748a1f905d8d537cf41e45343d623b2a
+
 jobs:
-  release:
+  validate:
+    name: Validate release metadata
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      release_title: ${{ steps.meta.outputs.release_title }}
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
@@ -29,31 +37,256 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref_name }}
           persist-credentials: false
-      - name: Validate version and extract release notes
+
+      - name: Validate version, public boundary, and release notes
+        id: meta
         shell: python
         run: |
-          import json, os, pathlib, re
+          import json, os, pathlib, re, tomllib
+
           tag = os.environ['RELEASE_TAG']
-          assert re.fullmatch(r'\d+\.\d+\.\d+(?:-preview)?', tag), 'Invalid version tag'
-          assert json.loads(pathlib.Path('desktop/package.json').read_text())['version'] == tag, 'Version differs from tag'
+          assert re.fullmatch(r'\d+\.\d+\.\d+(?:-preview)?', tag), f'Invalid version tag: {tag}'
+
+          for rel in ('desktop/package.json', 'desktop/ui/package.json', 'desktop/package-lock.json', 'desktop/ui/package-lock.json'):
+              data = json.loads(pathlib.Path(rel).read_text(encoding='utf-8'))
+              assert data['version'] == tag, f'{rel} version {data["version"]} differs from tag {tag}'
+              if rel.endswith('package-lock.json'):
+                  assert data['packages']['']['version'] == tag, f'{rel} root package version differs from tag {tag}'
+
+          manifest = tomllib.loads(pathlib.Path('desktop/Cargo.toml').read_text(encoding='utf-8'))
+          assert manifest['package']['version'] == tag, 'desktop/Cargo.toml version differs from tag'
+          assert 'private-gfont' not in manifest.get('features', {}), 'Public release must not include private-gfont feature'
+          assert 'openink-gfont' not in manifest.get('dependencies', {}), 'Public release must not include openink-gfont dependency'
+
+          lock = tomllib.loads(pathlib.Path('desktop/Cargo.lock').read_text(encoding='utf-8'))
+          assert not any(p['name'] == 'openink-gfont' for p in lock['package']), 'Public Cargo.lock must not include openink-gfont'
+          app_pkgs = [p for p in lock['package'] if p['name'] == 'openink-studio']
+          assert len(app_pkgs) == 1 and app_pkgs[0]['version'] == tag, 'desktop/Cargo.lock version differs from tag'
+
           changelog = pathlib.Path('CHANGELOG.md').read_text(encoding='utf-8')
           sections = re.split(r'^## ', changelog, flags=re.M)
           heading = tag.replace('-preview', ' Preview')
           matching = [section for section in sections[1:] if section.splitlines()[0].startswith(heading + ' · ')]
-          assert len(matching) == 1, 'Missing or duplicate changelog section'
+          assert len(matching) == 1, f'Missing or duplicate changelog section for {heading}'
           pathlib.Path('release-notes.md').write_text(matching[0].split('\n', 1)[1].strip() + '\n', encoding='utf-8')
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f'tag={tag}\n')
+              out.write(f'is_prerelease={"true" if tag.endswith("-preview") else "false"}\n')
+              out.write(f'release_title=OpenInk Studio {heading}\n')
+
+      - name: Upload release notes
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
+          retention-days: 7
+
+  build-windows:
+    name: Build Windows x64 public installer
+    needs: validate
+    runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.validate.outputs.tag }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            desktop/ui/package-lock.json
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop -> target
+
+      - name: Setup Python 3.12 (x64)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+
+      - name: Cache PP-OCRv5 server ONNX models
+        uses: actions/cache@v4
+        with:
+          path: .cache/ocr-models
+          key: openink-ppocrv5-server-0f8846b1-e0938540
+
+      - name: Download and verify AutoTrace Windows x64
+        shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory -Force -Path .cache | Out-Null
+          $installer = ".cache/autotrace-$env:AUTOTRACE_VERSION-win64-setup.exe"
+          curl.exe --fail --silent --show-error --location --retry 3 --retry-delay 5 $env:AUTOTRACE_WIN64_URL -o $installer
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLowerInvariant()
+          if ($actual -ne $env:AUTOTRACE_WIN64_SHA256.ToLowerInvariant()) {
+            throw "AutoTrace SHA-256 mismatch: expected $env:AUTOTRACE_WIN64_SHA256, got $actual"
+          }
+          if (Test-Path .cache/autotrace-raw) { Remove-Item -Recurse -Force .cache/autotrace-raw }
+          $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue)?.Source
+          if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+          & $sevenZip x $installer -o.cache/autotrace-raw -y | Out-Null
+
+      - name: Stage public Windows runtime and OCR models
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python tools/package_desktop_runtime.py stage `
+            --autotrace .cache/autotrace-raw `
+            --stage .cache/runtime-public `
+            --ocr-models .cache/ocr-models `
+            --download-models
+
+      - name: Install desktop npm dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm.cmd --prefix desktop ci
+          npm.cmd --prefix desktop/ui ci
+
+      - name: Run frontend build and unit tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm.cmd --prefix desktop/ui run build
+          git diff --exit-code
+          $tests = Get-ChildItem desktop/ui/src/*.test.mjs | Sort-Object Name | ForEach-Object FullName
+          node --test @tests
+
+      - name: Run Python unit tests with staged runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          .cache/runtime-public/python/python.exe -c "import sys, unittest; sys.path.insert(0, '.'); res = unittest.main(module=None, argv=['unittest', 'discover', '-s', 'tests', '-v'], exit=False); sys.exit(0 if res.result.wasSuccessful() else 1)"
+
+      - name: Run Rust unit tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo test --manifest-path desktop/Cargo.toml --locked
+
+      - name: Build Windows NSIS installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $configPath = (Resolve-Path .cache/runtime-public/tauri-runtime.json).Path
+          npm.cmd --prefix desktop run build -- --bundles nsis --config $configPath
+
+      - name: Collect installer and generate SHA-256
+        shell: python
+        run: |
+          import hashlib, os, pathlib, shutil
+
+          tag = os.environ['RELEASE_TAG']
+          nsis_dir = pathlib.Path('desktop/target/release/bundle/nsis')
+          matches = sorted(nsis_dir.glob('*-setup.exe'))
+          assert len(matches) == 1, f'Expected exactly one NSIS installer in {nsis_dir}, found {matches}'
+
+          dist = pathlib.Path('dist')
+          dist.mkdir(parents=True, exist_ok=True)
+          asset_name = f'OpenInk-Studio-{tag}-Windows-x64-public-setup.exe'
+          target = dist / asset_name
+          shutil.copy2(matches[0], target)
+
+          digest = hashlib.sha256()
+          with target.open('rb') as handle:
+              for chunk in iter(lambda: handle.read(1024 * 1024), b''):
+                  digest.update(chunk)
+          sha_hex = digest.hexdigest()
+          (dist / f'{asset_name}.sha256').write_text(f'{sha_hex}  {asset_name}\n', encoding='utf-8', newline='\n')
+          print(f'Built {asset_name} ({target.stat().st_size} bytes) sha256={sha_hex}')
+
+      - name: Extract and verify built installer payload
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $asset = "dist/OpenInk-Studio-$env:RELEASE_TAG-Windows-x64-public-setup.exe"
+          if (Test-Path .cache/verify-install) { Remove-Item -Recurse -Force .cache/verify-install }
+          $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue)?.Source
+          if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+          & $sevenZip x $asset -o.cache/verify-install -y | Out-Null
+          python tools/package_desktop_runtime.py verify-installer --install-dir .cache/verify-install
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-public-installer
+          path: dist/*
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs:
+      - validate
+      - build-windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+      IS_PRERELEASE: ${{ needs.validate.outputs.is_prerelease }}
+      RELEASE_TITLE: ${{ needs.validate.outputs.release_title }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download release notes
+        uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes
+
+      - name: Download Windows installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-public-installer
+          path: release-assets
+
+      - name: Verify installer SHA-256
+        run: |
+          cd release-assets
+          sha256sum -c "OpenInk-Studio-${RELEASE_TAG}-Windows-x64-public-setup.exe.sha256"
+
+      - name: Create or update GitHub Release
+        run: |
+          installer="release-assets/OpenInk-Studio-${RELEASE_TAG}-Windows-x64-public-setup.exe"
+          checksum="release-assets/OpenInk-Studio-${RELEASE_TAG}-Windows-x64-public-setup.exe.sha256"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release already exists; leaving it unchanged."
+            echo "Release already exists; uploading latest build assets."
+            gh release upload "$RELEASE_TAG" "$installer" "$checksum" --clobber
           else
-            if [[ "$RELEASE_TAG" == *-preview ]]; then
+            if [[ "$IS_PRERELEASE" == "true" ]]; then
               release_mode=--prerelease
             else
               release_mode=--latest
             fi
-            gh release create "$RELEASE_TAG" --verify-tag --title "OpenInk Studio $RELEASE_TAG" --notes-file release-notes.md "$release_mode"
+            gh release create "$RELEASE_TAG" \
+              --verify-tag \
+              --title "$RELEASE_TITLE" \
+              --notes-file release-notes/release-notes.md \
+              "$release_mode" \
+              "$installer" \
+              "$checksum"
           fi
