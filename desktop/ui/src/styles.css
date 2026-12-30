@@ -3049,10 +3049,10 @@ select,
 .native-titlebar .application-menu > summary { height: 100%; padding: 0 10px; align-items: center; }
 .native-titlebar .application-menus .application-menu > div { top: calc(100% + 1px); }
 .native-titlebar .titlebar-drag { flex: 1; height: 100%; min-width: 80px; cursor: default; }
-.native-titlebar .titlebar-project { position: absolute; left: 50%; top: 0; transform: translateX(-50%); height: 40px; display: flex; align-items: center; max-width: 28%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); pointer-events: none; }
+.native-titlebar .titlebar-project { position: absolute; left: 50%; top: 0; transform: translateX(-50%); height: 100%; display: flex; align-items: center; max-width: 28%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); pointer-events: none; }
 .native-titlebar .titlebar-dirty { color: var(--accent-text); margin-left: var(--space-1); }
 .native-titlebar .topbar-actions { margin-left: 0; gap: var(--space-1); padding-right: 8px; }
-.native-titlebar .workspace-menu > div { top: 35px; }
+.native-titlebar .workspace-menu > div { top: calc(100% + 1px); }
 .native-titlebar .window-controls { display: flex; height: 100%; flex-shrink: 0; }
 .native-titlebar .window-controls .icon-button { width: 44px; height: 100%; border: 0; border-radius: 0; color: var(--text-secondary); }
 .native-titlebar .window-controls .icon-button:hover:not(:disabled) { background: var(--bg-hover); }
@@ -4041,14 +4041,14 @@ textarea.text-input {
   gap: var(--space-1);
 }
 .statusbar .icon-button {
-  min-height: 24px;
-  height: 24px;
-  min-width: 24px;
+  min-height: 22px;
+  height: 22px;
+  min-width: 22px;
   padding: 0 4px;
 }
 .statusbar .view-rotation input {
   width: 34px;
-  height: 24px;
+  height: 22px;
   padding: 0 2px;
   border: 0;
   border-bottom: 1px solid transparent;
@@ -4073,7 +4073,7 @@ textarea.text-input {
   gap: var(--space-1);
 }
 .statusbar .page-navigation .page-trigger {
-  height: 24px;
+  height: 22px;
   min-width: 48px;
   padding: 0 8px;
   border: 0;
@@ -4093,7 +4093,8 @@ textarea.text-input {
 .statusbar .zoom-control .zoom-value {
   appearance: none;
   -webkit-appearance: none;
-  height: 24px;
+  min-height: 22px;
+  height: 22px;
   width: 50px;
   min-width: 50px;
   padding: 0;
@@ -5036,7 +5037,7 @@ textarea.text-input {
     height: var(--control-h);
   }
 }
-@media (max-width: 1280px) {
+@container (max-width: 248px) {
   .jog-pad {
     width: 104px;
     height: 104px;
@@ -5116,7 +5117,7 @@ textarea.text-input {
   min-width: 0;
   box-sizing: border-box;
 }
-@media (max-width: 1280px) {
+@container (max-width: 248px) {
   .manual-speed-row,
   .jog-layout {
     grid-template-columns: 104px minmax(0, 1fr);

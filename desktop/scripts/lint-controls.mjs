@@ -96,6 +96,8 @@ function checkSource(file, source, report) {
       if (passiveRoles.has(role)) continue;
       if (role === 'button' && surface && (tag === 'g' || names.includes('ink-page-card')) &&
           has('tabIndex') && has('onKeyDown')) continue;
+      if (role === 'separator' && owner === 'WorkbenchSash' && surface && tag === 'div' &&
+          names.includes('workbench-sash') && has('aria-orientation') && has('tabIndex') && has('onKeyDown')) continue;
       if (tag === 'button' && inGroup(buttonRoles[role])) continue;
       if (tag === 'div' && names.includes(containerRoles[role])) continue;
       fail('未登记的交互角色 role=' + role);

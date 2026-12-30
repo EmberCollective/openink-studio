@@ -1,7 +1,7 @@
 // 登记控件的用途及其实现模块，不登记调用点或源码行号。Lucide 图标只用作图形。
 export const components = {
   // 通用操作和表单
-  WorkbenchAction: 'WorkbenchAction', Toggle: 'Toggle', DraftNumberInput: 'DraftNumberInput',
+  WorkbenchAction: 'WorkbenchAction', WorkbenchSash: 'WorkbenchSash', Toggle: 'Toggle', DraftNumberInput: 'DraftNumberInput',
   App: 'App Field NumberField CanvasNumber Section BrandNibIcon SidebarIcon TrajectoryPreview',
   WindowControls: 'WindowControls', BatchPanel: 'BatchPanel BatchAssignment', ClipboardImport: 'ClipboardImport',
   // 页面、画布和校准
@@ -82,6 +82,7 @@ export const checkboxes = {
 // 非按钮上的既有事件用于拖拽、遮罩、事件隔离、画布或表格选择。
 export const surfaces = {
   App: 'span.section-aside nav.application-menus div.titlebar-drag div.paper-scroll div.start-action-wrap div.modal-overlay div.legacy-font-row',
+  WorkbenchSash: 'div.workbench-sash',
   LayoutPagesDialog: 'div.modal-overlay div.modal',
   useProjectFiles: 'div.modal-overlay',
   CanvasEditing: 'g.canvas-edit-layer g.selection-handles g.selection-handle g.selection-rotate-handle div.context-menu',
@@ -98,6 +99,7 @@ export const styleScopes = [
   // 窗口、菜单与工作台
   'topbar native-titlebar topbar-actions titlebar-about-popover window-controls statusbar sidebar-close rail-bottom rail-button',
   'left-panel right-panel editor-grid workspace-tab-content action-row action-stack left-action right-action',
+  'workbench-sash workbench-sash-left workbench-sash-right workbench-sash-grip workbench-sash-dot dragging workbench-resizing',
   'modal-heading settings-panel sub-fold-body sub-fold-meta above toolbar-tooltip version-pill subtle-pill',
   // 编辑器、校准、任务与线路
   'canvas-bottom canvas-job-progress canvas-reset-btn canvas-reset-icon canvas-title canvas-toolbar canvas-tools',

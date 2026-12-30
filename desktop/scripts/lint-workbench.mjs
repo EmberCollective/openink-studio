@@ -39,7 +39,7 @@ const shared = {
   '.right-action': actionRow,
 };
 const frame = new Set(['studio', 'native-titlebar', 'topbar', 'recovery-lock', 'editor-grid',
-  'workbench-pane', ...panes, ...Object.keys(shared).filter(s => !s.includes(' ')).map(s => s.slice(1)),
+  'workbench-pane', 'workbench-sash', ...panes, ...Object.keys(shared).filter(s => !s.includes(' ')).map(s => s.slice(1)),
   'panel', 'selection-properties', 'selection-empty', 'activity-rail', 'activity-settings', 'left-panel', 'statusbar', 'workspace-tab-content']);
 
 // Exactly one owner per shared edge. Independent panes use the same complete
@@ -55,6 +55,8 @@ const required = {
   '.recovery-lock': { border: '0' },
   '.editor-grid': { display: 'flex', gap: 'var(--workbench-gap)', padding: 'var(--workbench-gap)' },
   '.workbench-pane': { border: line, 'border-radius': 'var(--radius-lg)', overflow: 'hidden' },
+  '.workbench-sash::after': { 'border-radius': 'var(--radius-sm)' },
+  '.workbench-sash:focus-visible': { outline: '2px solid var(--accent-ring)', 'outline-offset': '1px' },
   '.left-panel': { 'border-inline-start': line },
 };
 
@@ -79,9 +81,16 @@ function checkMarkup(source, errors) {
       }
       if (names.includes('editor-grid')) {
         found = true;
-        if (children.length !== panes.length || panes.some((name, i) =>
-          !children[i].includes(name) || !children[i].includes('workbench-pane'))) {
-          errors.push('App.tsx  左侧组合、画布、右侧面板须按顺序共用 workbench-pane');
+        const direct = node.children.filter(c => ts.isJsxElement(c) || ts.isJsxSelfClosingElement(c));
+        const tagOf = c => (ts.isJsxElement(c) ? c.openingElement : c).tagName.getText(source);
+        const ok = direct.length === 5 &&
+          classes(direct[0]).includes('workbench-start') && classes(direct[0]).includes('workbench-pane') &&
+          tagOf(direct[1]) === 'WorkbenchSash' &&
+          classes(direct[2]).includes('canvas-panel') && classes(direct[2]).includes('workbench-pane') &&
+          tagOf(direct[3]) === 'WorkbenchSash' &&
+          classes(direct[4]).includes('right-panel') && classes(direct[4]).includes('workbench-pane');
+        if (!ok) {
+          errors.push('App.tsx  左侧组合、画布、右侧面板须按顺序共用 workbench-pane 并以 WorkbenchSash 分隔');
         }
       }
       if (names.includes('workbench-start') &&

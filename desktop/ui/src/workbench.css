@@ -14,7 +14,7 @@
   display: flex;
   align-items: center;
   flex: none;
-  height: 40px;
+  height: 42px;
   user-select: none;
 }
 .recovery-lock {
@@ -64,7 +64,7 @@
   background: var(--bg-surface);
 }
 .left-panel {
-  width: 240px;
+  width: var(--workbench-left-width, clamp(224px, calc(114px + 8.75vw), 338px));
   /* The visible panel owns one full-height seam with the activity rail. */
   border-inline-start: 1px solid var(--border);
 }
@@ -72,14 +72,91 @@
   flex: 1;
 }
 .right-panel {
-  flex: 0 0 260px;
+  flex: 0 0 var(--workbench-right-width, clamp(244px, calc(134px + 8.75vw), 358px));
+}
+.workbench-sash {
+  position: absolute;
+  top: var(--workbench-gap);
+  bottom: var(--workbench-gap);
+  width: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  background: transparent;
+  user-select: none;
+  touch-action: none;
+  z-index: 15;
+}
+.workbench-sash-left {
+  left: calc(var(--workbench-gap) * 1.5 + 46px + var(--workbench-left-width, clamp(224px, calc(114px + 8.75vw), 338px)));
+  transform: translateX(-50%);
+}
+.workbench-sash-right {
+  right: calc(var(--workbench-gap) * 1.5 + var(--workbench-right-width, clamp(244px, calc(134px + 8.75vw), 358px)));
+  transform: translateX(50%);
+}
+.workbench-sash[hidden] {
+  display: none;
+}
+.workbench-sash::after {
+  content: "";
+  position: absolute;
+  top: var(--radius-lg);
+  bottom: var(--radius-lg);
+  left: 4px;
+  width: 2px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  pointer-events: none;
+  transition: background-color 0.16s var(--ease) 0.12s;
+}
+.workbench-sash:hover::after,
+.workbench-sash:focus-visible::after {
+  background: var(--text-muted);
+}
+.workbench-sash.dragging::after {
+  background: var(--text-primary);
+  transition-delay: 0s;
+}
+.workbench-sash:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 1px;
+}
+.workbench-sash-grip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+.workbench-sash-dot {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  transition: background-color 0.15s var(--ease);
+}
+.workbench-sash:hover .workbench-sash-dot,
+.workbench-sash:focus-visible .workbench-sash-dot {
+  background: var(--text-muted);
+}
+.workbench-sash.dragging .workbench-sash-dot {
+  background: var(--text-primary);
+}
+body.workbench-resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 .statusbar {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   flex: none;
-  height: 28px;
+  height: 26px;
   padding: 0 var(--space-3);
   gap: var(--space-2);
   color: var(--text-secondary);
@@ -159,12 +236,11 @@
   font-weight: 400;
   line-height: 16px;
 }
-@media (max-width: 1280px) {
-  .left-panel { width: 224px; }
-  .right-panel { flex-basis: 244px; }
-}
 /* Below the desktop minimum, let the side panes overlay the canvas. */
 @media (max-width: 850px) {
+  .workbench-sash {
+    display: none;
+  }
   .workbench-start,
   .right-panel {
     position: absolute;
@@ -173,6 +249,7 @@
     background: var(--bg-surface);
   }
   .workbench-start { left: var(--workbench-gap); }
-  .right-panel { right: var(--workbench-gap); width: 244px; }
+  .left-panel { width: 244px; }
+  .right-panel { right: var(--workbench-gap); flex-basis: 244px; width: 244px; }
   .editor-grid > .canvas-panel { margin-left: calc(46px + var(--workbench-gap)); }
 }

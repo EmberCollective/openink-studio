@@ -41,6 +41,14 @@ test('shared controls, status text and decorative icons remain reusable', () => 
       <details className="sub-fold"><summary>设置</summary><p role="status">已保存</p></details>
     </section>
   `), []);
+  assert.deepEqual(check(`
+    function WorkbenchSash() {
+      return <div className={dragging ? "workbench-sash dragging" : "workbench-sash"} role="separator" aria-orientation="vertical" tabIndex={0} onPointerDown={start} onKeyDown={step} />;
+    }
+  `, 'WorkbenchSash.tsx'), []);
+  rejects('<div className="workbench-sash" role="separator" aria-orientation="vertical" tabIndex={0} onKeyDown={step} />', 'App.tsx');
+  rejects('<div className="workbench-sash" role="separator" tabIndex={0} />', 'WorkbenchSash.tsx');
+  rejects('<div role="separator" aria-orientation="vertical" tabIndex={0} onKeyDown={step} />', 'WorkbenchSash.tsx');
 });
 
 test('both dynamic branches, extra classes and inline overrides are checked', () => {

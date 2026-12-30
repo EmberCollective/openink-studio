@@ -9,7 +9,9 @@ const markup = [
   '<main className="editor-grid">',
   '<div className="workbench-start workbench-pane">',
   '<nav className="activity-rail"></nav><aside className="left-panel panel"><h2 className="sidebar-heading">素材</h2></aside></div>',
+  '<WorkbenchSash side="left" />',
   '<section className="canvas-panel workbench-pane"></section>',
+  '<WorkbenchSash side="right" />',
   '<aside className="right-panel panel workbench-pane"><nav className="workspace-tabs"></nav></aside></main>',
 ].join('');
 const styles = [
@@ -40,6 +42,8 @@ const pane = [
   '.recovery-lock { border: 0 }',
   '.editor-grid { display: flex; gap: var(--workbench-gap); padding: var(--workbench-gap) }',
   '.workbench-pane { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden }',
+  '.workbench-sash::after { border-radius: var(--radius-sm) }',
+  '.workbench-sash:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px }',
   '.left-panel { border-inline-start: 1px solid var(--border) }',
 ].join('\n');
 
@@ -85,6 +89,8 @@ test('local borders and breakpoint overrides cannot double a seam', () => {
 
 test('all three columns must opt into the shared outline', () => {
   for (const change of [markup.replace('canvas-panel workbench-pane', 'canvas-panel'),
+    markup.replace('<WorkbenchSash side="left" />', ''),
+    markup.replace('<WorkbenchSash side="right" />', '<div className="divider" />'),
     markup.replace('activity-rail', 'other'), markup.replace('<nav', '<nav style={{borderRight: 1}}')]) {
     assert.ok(check({ 'App.tsx': change }).length, change);
   }

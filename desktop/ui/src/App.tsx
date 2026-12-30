@@ -1,4 +1,15 @@
 import { WorkbenchAction } from "./WorkbenchAction";
+import { WorkbenchSash } from "./WorkbenchSash";
+import {
+  PANE_LIMITS,
+  defaultPaneWidth,
+  maxPaneWidth,
+  readWorkbenchWidths,
+  resolveEffectiveWidths,
+  writeWorkbenchWidths,
+  type PaneSide,
+  type WorkbenchWidths,
+} from "./workbenchLayout";
 import { InkFontManager } from "./InkFontManager";
 import { InkFontImport } from "./InkFontImport";
 import { BatchPanel, BatchAssignment } from "./BatchPanel";
@@ -786,6 +797,76 @@ export default function App() {
     [logs, setLogs] = useState<string[]>([]);
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
+  const [paneWidths, setPaneWidths] = useState<WorkbenchWidths>(() => readWorkbenchWidths());
+  const [gridWidth, setGridWidth] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 1440));
+  const editorGridRef = useRef<HTMLElement>(null);
+  const leftPanelRef = useRef<HTMLElement>(null);
+  const rightPanelRef = useRef<HTMLElement>(null);
+  const effectivePaneWidths = useMemo(
+    () => resolveEffectiveWidths(paneWidths, { containerWidth: gridWidth, leftOpen, rightOpen }),
+    [paneWidths, gridWidth, leftOpen, rightOpen],
+  );
+  useEffect(() => {
+    const grid = editorGridRef.current;
+    if (!grid) return;
+    const syncWidth = () => {
+      const next = Math.round(grid.clientWidth);
+      if (next > 0) setGridWidth(prev => (prev === next ? prev : next));
+    };
+    syncWidth();
+    const observer = new ResizeObserver(syncWidth);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    const grid = editorGridRef.current;
+    if (!grid) return;
+    if (effectivePaneWidths.left === null) grid.style.removeProperty("--workbench-left-width");
+    else grid.style.setProperty("--workbench-left-width", `${effectivePaneWidths.left}px`);
+    if (effectivePaneWidths.right === null) grid.style.removeProperty("--workbench-right-width");
+    else grid.style.setProperty("--workbench-right-width", `${effectivePaneWidths.right}px`);
+  }, [effectivePaneWidths.left, effectivePaneWidths.right]);
+  function currentPaneWidth(side: PaneSide): number {
+    const panel = side === "left" ? leftPanelRef.current : rightPanelRef.current;
+    const measured = panel?.getBoundingClientRect().width ?? 0;
+    if (measured > 0) return Math.round(measured);
+    return effectivePaneWidths[side] ?? defaultPaneWidth(side, gridWidth);
+  }
+  function applyLivePaneWidth(side: PaneSide, width: number) {
+    const grid = editorGridRef.current;
+    if (!grid) return;
+    grid.style.setProperty(side === "left" ? "--workbench-left-width" : "--workbench-right-width", `${Math.round(width)}px`);
+  }
+  function restorePaneWidth(side: PaneSide) {
+    const grid = editorGridRef.current;
+    if (!grid) return;
+    const prop = side === "left" ? "--workbench-left-width" : "--workbench-right-width";
+    const value = effectivePaneWidths[side];
+    if (value === null) grid.style.removeProperty(prop);
+    else grid.style.setProperty(prop, `${value}px`);
+  }
+  function commitPaneWidth(side: PaneSide, width: number | null) {
+    setPaneWidths(prev => {
+      const next: WorkbenchWidths = { ...prev, [side]: width };
+      writeWorkbenchWidths(next);
+      return next;
+    });
+  }
+  function beginSashDrag(side: PaneSide) {
+    const containerWidth = editorGridRef.current?.clientWidth || gridWidth;
+    const opposite: PaneSide = side === "left" ? "right" : "left";
+    const oppositeOpen = opposite === "left" ? leftOpen : rightOpen;
+    const oppositeWidth = oppositeOpen ? currentPaneWidth(opposite) : 0;
+    return {
+      startWidth: currentPaneWidth(side),
+      maxWidth: maxPaneWidth(side, containerWidth, oppositeOpen, oppositeWidth),
+    };
+  }
+  function stepPaneWidth(side: PaneSide, delta: number) {
+    const { startWidth, maxWidth } = beginSashDrag(side);
+    const next = Math.round(Math.min(maxWidth, Math.max(PANE_LIMITS[side].min, startWidth + delta)));
+    commitPaneWidth(side, next);
+  }
   const [leftTab, setLeftTab] = useState<"materials" | "board">("materials");
   const [rightTab, setRightTab] = useState<"properties" | "planning" | "machine" | "writing">("properties");
   const [tab, setTab] = useState<"text" | "file">("text");
@@ -2487,7 +2568,7 @@ export default function App() {
             <WindowControls desktop={desktop} onError={message => notify(message, true)} />
           </header>
       <fieldset className="recovery-lock" disabled={recovering}>
-        <main className="editor-grid">
+        <main className="editor-grid" ref={editorGridRef}>
           <div className="workbench-start workbench-pane">
             <nav
               className="activity-rail"
@@ -2501,7 +2582,7 @@ export default function App() {
               <button title="画板" aria-label="画板" data-tip="画板" aria-pressed={leftOpen && leftTab === "board"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "board")); setLeftTab("board"); }}><Layers3 size={18} strokeWidth={1.6} /></button>
               <button className="activity-settings" title="设置" aria-label="设置" data-tip="设置" onClick={() => setModal("settings")}><Settings size={18} strokeWidth={1.6} /></button>
             </nav>
-            <aside className="left-panel panel" hidden={!leftOpen}>
+            <aside className="left-panel panel" ref={leftPanelRef} hidden={!leftOpen}>
               <h2 className="sidebar-heading">{leftTab === "materials" ? "素材" : "画板"}</h2>
               <fieldset className="panel-fieldset" disabled={machineBusy}>
                 <div className="panel-scroll">
@@ -3129,6 +3210,20 @@ export default function App() {
               </fieldset>
             </aside>
           </div>
+          <WorkbenchSash
+            side="left"
+            hidden={!leftOpen}
+            label="调节左侧栏宽度"
+            min={PANE_LIMITS.left.min}
+            max={PANE_LIMITS.left.max}
+            valueNow={effectivePaneWidths.left ?? defaultPaneWidth("left", gridWidth)}
+            onDragStart={() => beginSashDrag("left")}
+            onDragMove={width => applyLivePaneWidth("left", width)}
+            onDragEnd={width => commitPaneWidth("left", width)}
+            onDragCancel={() => restorePaneWidth("left")}
+            onStep={delta => stepPaneWidth("left", delta)}
+            onReset={() => commitPaneWidth("left", null)}
+          />
           <section className="canvas-panel workbench-pane">
               <div
                 className="canvas-toolbar"
@@ -3303,7 +3398,21 @@ export default function App() {
                 )}
               </div>
           </section>
-          <aside className="right-panel panel workbench-pane" hidden={!rightOpen}>
+          <WorkbenchSash
+            side="right"
+            hidden={!rightOpen}
+            label="调节右侧栏宽度"
+            min={PANE_LIMITS.right.min}
+            max={PANE_LIMITS.right.max}
+            valueNow={effectivePaneWidths.right ?? defaultPaneWidth("right", gridWidth)}
+            onDragStart={() => beginSashDrag("right")}
+            onDragMove={width => applyLivePaneWidth("right", width)}
+            onDragEnd={width => commitPaneWidth("right", width)}
+            onDragCancel={() => restorePaneWidth("right")}
+            onStep={delta => stepPaneWidth("right", delta)}
+            onReset={() => commitPaneWidth("right", null)}
+          />
+          <aside className="right-panel panel workbench-pane" ref={rightPanelRef} hidden={!rightOpen}>
               <nav className="workspace-tabs" aria-label="右侧面板">
                 <button aria-pressed={rightTab === "properties"} onClick={() => setRightTab("properties")}>属性</button>
                 <button aria-pressed={rightTab === "planning"} onClick={() => setRightTab("planning")}>线路</button>
