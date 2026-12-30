@@ -2302,7 +2302,7 @@ dependencies = [
 
 [[package]]
 name = "openink-studio"
-version = "0.5.5"
+version = "1.0.0"
 dependencies = [
  "objc2-app-kit",
  "openink-model",
