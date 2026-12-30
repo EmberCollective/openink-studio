@@ -440,11 +440,11 @@ async function materialCompositionChecks(){
  await click('撤销 Ctrl+Z');assert.deepEqual(paths(),first,'Undo insert preserves prior edits');await click('重做 Ctrl+Shift+Z');assert.equal(paths().length,4);
  await click('重新计算走线');await act(async()=>{await new Promise(r=>setTimeout(r,220));});assert.equal(requests.filter(r=>r.name==='optimize_document').at(-1)!.args.start,null);
  assert.ok(document.body.textContent?.includes('100.0 → 20.0'));
- await click('删除素材 Material 1');assert.equal(paths().length,2,'Deleting material after optimization must follow ownership permutation');assert.equal(document.querySelectorAll('.material-item').length,1);
- await click('撤销 Ctrl+Z');assert.equal(paths().length,4);assert.equal(document.querySelectorAll('.material-item').length,2,'Undo restores material identity');
- assert.ok(!document.querySelector('.material-list')?.textContent?.includes('100.0 → 20.0'),'Any edit/undo must invalidate optimization stats');
+ assert.equal(document.querySelector('.material-list'),null,'Specific material list UI stays hidden in materials panel');
+ await click('撤销 Ctrl+Z');assert.equal(paths().length,2,'Undo removes second material after optimization');
+ assert.ok(!document.body.textContent?.includes('100.0 → 20.0'),'Any edit/undo must invalidate optimization stats');
  assert.equal(document.querySelector('details.glyph-extraction'),null,'Retired glyph extraction controls stay removed');
- await act(async()=>root.unmount());console.log('PASS: multiple materials append without losing edits; insert/delete/optimization ownership and undo; mocked IPC only.');
+ await act(async()=>root.unmount());console.log('PASS: multiple materials append without losing edits; optimization and undo; mocked IPC only.');
 }
 export async function run(){
  await textLayoutChecks();
