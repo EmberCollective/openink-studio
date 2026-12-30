@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, ask } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, FolderOpen, LayoutGrid, Maximize2, Minus, Plus, Redo2, SlidersHorizontal, Square, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, FolderOpen, LayoutGrid, Maximize2, Minus, Plus, Redo2, Square, Undo2 } from "lucide-react";
 import { DraftNumberInput } from "./DraftNumberInput";
 import Toggle from "./Toggle";
 import { screenToCanvas } from "./pointerGeometry";
@@ -473,7 +473,6 @@ export function InkFontImport({pack,onSaved,onCancel,options:initial}: {pack:Ink
           <div className="ink-side-scroll">
             <div className="ink-param-section">
               <div className="ink-param-heading">
-                <SlidersHorizontal size={15}/>
                 <strong>批量转换参数</strong>
                 <span>已选 {selectedPages.length} 页</span>
               </div>

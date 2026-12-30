@@ -19,7 +19,7 @@ const shared = {
   '.activity-rail .activity-settings': { 'margin-top': 'auto' },
   '.button.workbench-action': {
     'min-height': 'var(--control-h-lg)', height: 'var(--control-h-lg)', margin: '0',
-    'font-size': '13px', 'letter-spacing': '0.5px',
+    'font-size': 'var(--font-size-section)', 'letter-spacing': '0.5px',
   },
   ...adjusted,
   '.panel-scroll': { overflow: 'auto' },
@@ -28,9 +28,9 @@ const shared = {
   '.panel-scroll .section': { 'border-image': horizontal },
   '.panel .section': { padding: 'var(--space-4)', gap: 'var(--space-3)' },
   '.panel .section-collapsible': { padding: '0' },
-  '.section-collapsible > .section-summary': { padding: '10px var(--space-4)' },
+  '.section-collapsible > .section-summary': { padding: '6px var(--space-4)' },
   '.section-collapsible > .section-body': { padding: 'var(--space-3) var(--space-4) var(--space-4)', gap: 'var(--space-3)' },
-  '.task-fixed .section': { padding: 'var(--space-3) var(--space-4)', gap: 'var(--space-2)' },
+  '.task-fixed .section': { padding: 'var(--space-2) var(--space-4)', gap: 'var(--space-2)' },
   '.sidebar-heading': { 'border-bottom': line, 'border-image': horizontal, padding: '0 var(--space-4)' },
   '.canvas-toolbar': { 'border-bottom': line, 'border-image': horizontal },
   '.workspace-tabs': { 'border-bottom': line, 'border-image': horizontal },
@@ -47,7 +47,7 @@ const frame = new Set(['studio', 'native-titlebar', 'topbar', 'recovery-lock', '
 const required = {
   ...shared,
   ':root': {
-    '--workbench-gap': '2px', '--radius-sm': '4px', '--radius-lg': '8px', '--action-bar-height': '52px', '--control-h-lg': '36px',
+    '--workbench-gap': '2px', '--radius-sm': '4px', '--radius-lg': '8px', '--action-bar-height': '48px', '--control-h-lg': '36px',
     '--space-1': '4px', '--space-2': '8px', '--space-3': '12px', '--space-4': '16px',
   },
   '.panel': { 'container-type': 'inline-size' },
@@ -75,7 +75,7 @@ function checkMarkup(source, errors) {
       if ((names.includes('left-panel') && (first !== 'h2' || !children[0].includes('sidebar-heading'))) ||
           (names.includes('right-panel') && (first !== 'nav' || !children[0].includes('workspace-tabs'))) ||
           (names.includes('section-heading') && first !== 'span')) {
-        errors.push('App.tsx  侧栏主标题与分组标题须复用对应结构，见 docs/contracts/前端UI一致性规范.md#侧边栏文字层级');
+        errors.push('App.tsx  侧栏主标题与分组标题须复用对应结构，见 docs/contracts/前端UI一致性规范.md#文字层级与字体规范');
       }
       if (names.includes('editor-grid')) {
         found = true;

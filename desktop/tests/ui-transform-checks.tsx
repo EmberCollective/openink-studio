@@ -22,7 +22,7 @@ export async function transformHandleChecks() {
       (svg as any).getScreenCTM=()=>({a:zoom,b:0,c:0,d:zoom,e:100,f:200,inverse:()=>({a:1/zoom,d:1/zoom,e:-100/zoom,f:-200/zoom})});
       (svg as any).createSVGPoint=()=>({x:0,y:0,matrixTransform(matrix:any){return {x:this.x*matrix.a+matrix.e,y:this.y*matrix.d+matrix.f};}});
     }}>{edit.layer}{edit.handles}</svg>
-      <button title="设备控制" onClick={() => setTab('machine')}/>
+      <button title="控制" onClick={() => setTab('machine')}/>
       <button title="属性" onClick={() => setTab('properties')}/>
       <div hidden={tab !== 'properties'}>{edit.inspector}</div>
     </div>;
@@ -35,11 +35,11 @@ export async function transformHandleChecks() {
   await render();
   assert.equal(host.querySelectorAll('[data-resize-handle]').length, 0);
   await act(async () => button('全选路径 Ctrl+A').click());
-  for (const tab of ['设备控制', '属性']) {
+  for (const tab of ['控制', '属性']) {
     renders = 0;
     await act(async () => button(tab).click());
     assert.equal(renders, 1, 'An unchanged screen scale must not trigger another render on tab switch');
-    assert.equal(button('取消选择').closest('[hidden]') !== null, tab === '设备控制');
+    assert.equal(button('取消选择').closest('[hidden]') !== null, tab === '控制');
   }
   await act(async () => button('取消选择').click());
   assert.equal(host.querySelector('.selection-handles'), null);

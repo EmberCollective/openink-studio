@@ -93,7 +93,7 @@ export async function registrationChecks() {
   assert.ok(document.querySelector(".canvas-edit-layer.active"), "Completed registration unlocks editing");
   assert.equal([...document.querySelectorAll('button')].some(b=>b.textContent?.includes('设为工作原点')),false);
   assert.equal(document.body.textContent?.includes("确认归位，仅校准坐标"), false);
-  await click("设备控制");
+  await click("控制");
   assert.equal((document.querySelector('.jog-pad')!.closest('.workspace-tab-content') as HTMLElement).hidden, false);
   await click("书写");
   assert.equal((document.querySelector('input[aria-label="描线速率"]')!.closest('.workspace-tab-content') as HTMLElement).hidden, false);

@@ -14,19 +14,19 @@ const markup = [
 ].join('');
 const styles = [
   '@import "./workbench.css";',
-  ':root { --workbench-gap: 2px; --radius-lg: 8px; --radius-sm: 4px; --action-bar-height: 52px; --control-h-lg: 36px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px }',
+  ':root { --workbench-gap: 2px; --radius-lg: 8px; --radius-sm: 4px; --action-bar-height: 48px; --control-h-lg: 36px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px }',
   '.activity-rail button { padding: 0; height: var(--control-h-lg); width: var(--control-h-lg); align-items: center }',
   '.activity-rail .activity-settings { margin-top: auto }',
-  '.button.workbench-action { min-height: var(--control-h-lg); margin: 0; height: var(--control-h-lg); font-size: 13px; letter-spacing: 0.5px }',
+  '.button.workbench-action { min-height: var(--control-h-lg); margin: 0; height: var(--control-h-lg); font-size: var(--font-size-section); letter-spacing: 0.5px }',
   '.left-action, .right-action { height: var(--action-bar-height); align-items: center }',
   '.panel-scroll { overflow: auto }',
   '.sidebar-heading, .left-action, .right-action { padding: 0 var(--space-4) }',
   '.workspace-tab-content > :is(.section, fieldset):not([hidden]) ~ .section, .workspace-tab-content > :is(.section, fieldset):not([hidden]) ~ fieldset > .section { border-top: 1px solid var(--border) }',
   '.panel .section { padding: var(--space-4); gap: var(--space-3) }',
   '.panel .section-collapsible { padding: 0 }',
-  '.section-collapsible > .section-summary { padding: 10px var(--space-4) }',
+  '.section-collapsible > .section-summary { padding: 6px var(--space-4) }',
   '.section-collapsible > .section-body { padding: var(--space-3) var(--space-4) var(--space-4); gap: var(--space-3) }',
-  '.task-fixed .section { padding: var(--space-3) var(--space-4); gap: var(--space-2) }',
+  '.task-fixed .section { padding: var(--space-2) var(--space-4); gap: var(--space-2) }',
   '@supports (width: 1cqi) {',
   '.panel-scroll .section:not(.section-collapsible), .panel-scroll .section-summary, .panel-scroll .section-body {',
   '  padding-inline-end: max(var(--space-1), var(--space-4) + 100% - 100cqi); } }',
@@ -106,13 +106,13 @@ test('the scrollbar fits inside the same 16px inset as the fixed actions', () =>
 });
 
 test('settings and the primary buttons share one vertical center', () => {
-  for (const change of [styles.replace('52px', '48px'), styles.replace('36px', '32px'),
+  for (const change of [styles.replace('48px', '52px'), styles.replace('36px', '32px'),
     styles.replace('padding: 0; height:', 'height:'), styles.replace('margin-top: auto', 'margin-top: 6px'), styles.replace('align-items: center', 'align-items: end')]) {
     assert.ok(check({ 'styles.css': change }).length, change);
   }
   assert.ok(check({ 'workbench.css': pane.replace(' - 1px', '') }).length);
   for (const change of ['.activity-settings { transform: translateY(3px) }',
-    '.activity-rail { padding-bottom: 12px }', '.left-action { height: 48px }',
+    '.activity-rail { padding-bottom: 12px }', '.left-action { height: 52px }',
     '.left-action button { margin-bottom: 1px }', '.right-action .workbench-action { height: 32px }',
     '.section .workbench-action { background: var(--ink-solid) }', '[data-action=connect] { font-size: 15px }']) {
     assert.ok(check({ 'other.css': change }).length, change);
@@ -155,6 +155,6 @@ test('a lone properties tab never draws a trailing line before hidden tabs', () 
 test('a sidebar must keep its heading role even if the CSS is unchanged', () => {
   for (const bad of [markup.replaceAll('h2', 'small'), markup.replace('sidebar-heading', 'field-note'),
     markup.replace('workspace-tabs', 'section-heading')]) {
-    assert.match(check({ 'App.tsx': bad }).join('\n'), /侧边栏文字层级/);
+    assert.match(check({ 'App.tsx': bad }).join('\n'), /文字层级与字体规范/);
   }
 });

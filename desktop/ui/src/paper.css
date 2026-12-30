@@ -10,7 +10,7 @@
   border: 0;
   background: none;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .page-navigation .page-trigger:hover:not(:disabled) {
@@ -45,8 +45,13 @@
   margin: 0;
 }
 .paper-row strong {
-  font-size: 13px;
+  font-size: var(--font-size-panel);
+  font-weight: 400;
   color: var(--text-primary);
+}
+.paper-row > span {
+  font-size: var(--font-size-body);
+  color: var(--text-secondary);
 }
 .page-jump-input {
   width: 55px !important;
@@ -65,6 +70,7 @@
   border: 1px solid transparent;
   background: var(--bg-subtle);
   color: var(--text-secondary);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .paper-page-list button:hover:not(:disabled) {
@@ -75,7 +81,7 @@
   background: var(--accent-soft);
   border-color: var(--accent-border);
   color: var(--accent-text);
-  font-weight: 500;
+  font-weight: 400;
 }
 .page-add-options button {
   display: block;
@@ -87,14 +93,14 @@
 }
 .page-add-options strong {
   display: block;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-body);
+  font-weight: 400;
   color: var(--text-primary);
 }
 .page-add-options small {
   display: block;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   color: var(--text-muted);
 }
 .page-add-options button:hover {
@@ -131,12 +137,12 @@
   gap: var(--space-2);
   padding: 0;
   margin: 0;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   color: var(--text-muted);
 }
 .paper-steps .active {
   color: var(--accent-text);
-  font-weight: 600;
+  font-weight: 400;
 }
 .paper-steps .done {
   color: var(--text-secondary);
@@ -147,7 +153,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--text-secondary);
   margin: 0;
 }
@@ -166,14 +172,14 @@
   background: var(--bg-subtle);
   color: var(--text-secondary);
   padding: 7px 3px;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
 }
 .paper-line-choice button[aria-pressed="true"] {
   background: var(--accent-soft);
   border-color: var(--accent-border);
   color: var(--accent-text);
-  font-weight: 500;
+  font-weight: 400;
 }
 .paper-guide {
   pointer-events: none;

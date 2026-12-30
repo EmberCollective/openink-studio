@@ -24,8 +24,8 @@
 }
 .ink-import-header h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--font-size-dialog);
+  font-weight: 400;
   color: var(--text-primary);
 }
 .ink-import-header .header-ghost {
@@ -61,8 +61,8 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-body);
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.14s ease;
@@ -81,8 +81,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--font-size-micro);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
@@ -91,7 +91,7 @@
 }
 .ink-step.current {
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 400;
 }
 .ink-step.current .ink-step-index {
   border-color: var(--accent);
@@ -137,7 +137,7 @@
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   background: rgba(239, 239, 239, 0.88);
-  font-size: 12px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
   color: var(--text-secondary);
   pointer-events: none;
@@ -197,7 +197,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   line-height: 1.25;
 }
 .ink-progress-main {
@@ -210,7 +210,7 @@
   text-overflow: ellipsis;
 }
 .ink-progress-main strong {
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -226,7 +226,7 @@
   gap: 8px;
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -293,7 +293,7 @@
 }
 .ink-file-path {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -307,16 +307,16 @@
   padding: 12px var(--ink-edge) 8px;
 }
 .ink-side-title {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-panel);
+  font-weight: 400;
   color: var(--text-primary);
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
 }
 .ink-side-title small {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--font-size-micro);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -324,7 +324,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--text-secondary);
   cursor: pointer;
   user-select: none;
@@ -416,13 +416,13 @@
   display: block;
 }
 .ink-page-thumb span {
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   color: var(--text-muted);
 }
 .ink-page-num {
   padding: 4px 6px;
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--font-size-micro);
+  font-weight: 400;
   text-align: center;
   color: var(--text-secondary);
   border-top: 1px solid var(--border-subtle);
@@ -430,7 +430,7 @@
 }
 .ink-page-card.active .ink-page-num {
   color: var(--accent-text);
-  font-weight: 600;
+  font-weight: 400;
   border-top-color: var(--accent-border);
   background: var(--accent-soft);
 }
@@ -465,12 +465,12 @@
   color: var(--text-primary);
 }
 .ink-param-heading strong {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-panel);
+  font-weight: 400;
 }
 .ink-param-heading span {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -500,7 +500,7 @@
 .ink-ref-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .ink-ref-table th,
@@ -510,7 +510,7 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 .ink-ref-table th {
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-muted);
 }
 .ink-ref-table tr:last-child td {
@@ -544,12 +544,12 @@
   min-width: 0;
 }
 .ink-preview-title strong {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-panel);
+  font-weight: 400;
   color: var(--text-primary);
 }
 .ink-preview-title span {
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -569,8 +569,8 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-body);
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
   margin-bottom: -1px;
@@ -582,7 +582,7 @@
 .ink-mode-tabs button.active {
   color: var(--accent-text);
   border-bottom-color: var(--accent);
-  font-weight: 600;
+  font-weight: 400;
 }
 .ink-preview-actions {
   display: inline-flex;
@@ -610,7 +610,7 @@
   padding: 0 6px;
   height: 26px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   cursor: pointer;
@@ -719,7 +719,7 @@
   align-items: center;
   gap: 6px;
   margin-left: -6px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -731,7 +731,7 @@
   background: var(--bg-input);
   color: var(--text-primary);
   text-align: center;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .ink-page-total {
@@ -751,17 +751,17 @@
   gap: 6px;
 }
 .ink-cal-col-head strong {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-panel);
+  font-weight: 400;
   color: var(--text-primary);
 }
 .ink-cal-col-head span {
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 .ink-issue-tag {
-  font-weight: 500;
+  font-weight: 400;
 }
 .ink-issue-tag.warn {
   color: var(--danger);
@@ -810,7 +810,7 @@
   height: 30px;
   min-height: 30px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
 }
 
 /* Bottom section inside single Step-3 left sidebar: 5-col color-coded character grid */
@@ -845,8 +845,8 @@
   border: 1px solid var(--border);
   background: var(--bg-surface);
   color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--font-size-dialog);
+  font-weight: 400;
   cursor: pointer;
   transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
@@ -875,7 +875,7 @@
   background: var(--accent);
   border-color: var(--accent);
   color: #ffffff;
-  font-weight: 600;
+  font-weight: 400;
 }
 .ink-cal-queue-foot {
   flex: none;
@@ -886,7 +886,7 @@
   height: 32px;
   min-height: 32px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   white-space: nowrap;
 }
 
@@ -949,7 +949,7 @@
 }
 .ink-confirm-card h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-dialog);
 }
 .ink-confirm-list {
   display: flex;
@@ -965,7 +965,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
 }
 
 @media (max-width: 1200px) {
@@ -978,4 +978,17 @@
   .ink-import-calibrating .ink-props-collapsed .ink-editor-body {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Normalize bare Step 1 param labels, Step 3 paragraph, and glyph small counters */
+.ink-param-section .field > label {
+  font-size: var(--font-size-body);
+  font-weight: 400;
+}
+.ink-confirm-card > p {
+  font-size: var(--font-size-section);
+  font-weight: 400;
+}
+.ink-fit-glyphs .button small {
+  font-size: var(--font-size-micro);
 }

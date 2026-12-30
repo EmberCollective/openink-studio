@@ -44,7 +44,7 @@ export async function run() {
   await click('导出 .gcode');
   assert.equal(requests.filter(r=>r.name==='export_gcode').at(-1)!.args.swap_xy,true);
   await click('关闭');
-  await click('设备控制');
+  await click('控制');
   assert.equal(button('自动识别连接').getAttribute('aria-pressed'),'true','Auto-connect starts enabled by default');
   await click('自动识别连接');
   await poll({type:'ports',ports:[{name:'MOCK',description:'mock',preferred:true}]});

@@ -46,7 +46,7 @@ export async function projectChecks(){
   await click('保存工程');assert.equal(saved!.pages[0].document.strokes.length,0);
   await click('打开工程');await poll();
   assert.deepEqual(paths(),['22,33 44,55']);
-  await click('设备控制');
+  await click('控制');
   assert.equal((document.querySelector('input[aria-label="第1点X"]') as HTMLInputElement).value,'210');
   assert.equal(document.body.textContent?.includes('工程已打开，请重新进行纸面校准'),false);
   assert.equal((document.querySelector('select[aria-label="校准方式"]') as HTMLSelectElement).value,'two');

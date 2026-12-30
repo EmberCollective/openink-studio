@@ -64,7 +64,7 @@ export async function paperChecks() {
       assert.ok(layer, "Guide editor is active while confirming lines");
       await act(async () => layer.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: x * 10, clientY: y * 10 })));
     }
-    await click("设备控制");
+    await click("控制");
     await guidePointer("pointerdown", 16, 28); await guidePointer("pointermove", 144, 32); await guidePointer("pointerup", 144, 32);
     assert.equal(button("属性").getAttribute("aria-pressed"), "true", "Selecting a guide opens the right properties panel automatically");
     assert.ok(document.querySelector('.selection-inspector input[aria-label="选区X"]'));

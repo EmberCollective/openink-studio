@@ -631,17 +631,18 @@ export function useCanvasEditing({
         <>
           <button
             className="icon-button"
+            aria-label="全选路径 Ctrl+A"
             title="全选路径 Ctrl+A"
             data-tip="全选路径 (Ctrl+A)"
             disabled={!document || locked || extracting}
             onClick={all}
           >
-            <CheckSquare size={16} />
+            <CheckSquare size={16} strokeWidth={1.75} />
           </button>
-          <button className="icon-button" title="复制 Ctrl+C" data-tip="复制选中 (Ctrl+C)" disabled={!selection.length || locked || extracting} onClick={copy}><Copy size={16} /></button>
-          <button className="icon-button" title="剪切 Ctrl+X" data-tip="剪切选中 (Ctrl+X)" disabled={!selection.length || locked || extracting} onClick={cut}><Scissors size={16} /></button>
-          <button className="icon-button" title="粘贴 Ctrl+V" data-tip="粘贴 (Ctrl+V)" disabled={!clipboard.length || locked || extracting} onClick={paste}><ClipboardPaste size={16} /></button>
-          <button className="icon-button danger-icon" title="删除 Delete" data-tip="删除选中 (Delete)" disabled={!selection.length || locked || extracting} onClick={remove}><Trash2 size={16} /></button>
+          <button className="icon-button" aria-label="复制 Ctrl+C" title="复制 Ctrl+C" data-tip="复制选中 (Ctrl+C)" disabled={!selection.length || locked || extracting} onClick={copy}><Copy size={16} strokeWidth={1.75} /></button>
+          <button className="icon-button" aria-label="剪切 Ctrl+X" title="剪切 Ctrl+X" data-tip="剪切选中 (Ctrl+X)" disabled={!selection.length || locked || extracting} onClick={cut}><Scissors size={16} strokeWidth={1.75} /></button>
+          <button className="icon-button" aria-label="粘贴 Ctrl+V" title="粘贴 Ctrl+V" data-tip="粘贴 (Ctrl+V)" disabled={!clipboard.length || locked || extracting} onClick={paste}><ClipboardPaste size={16} strokeWidth={1.75} /></button>
+          <button className="icon-button danger-icon" aria-label="删除 Delete" title="删除 Delete" data-tip="删除选中 (Delete)" disabled={!selection.length || locked || extracting} onClick={remove}><Trash2 size={16} strokeWidth={1.75} /></button>
           <span className="edit-toolbar-note">
             {extracting
               ? "字形提取中，编辑已暂停"
@@ -688,8 +689,8 @@ export function useCanvasEditing({
     );
   })();
   const historyToolbar = <div className="history-tools" role="group" aria-label="编辑历史">
-    <button className="icon-button canvas-tool" title="撤销 Ctrl+Z" aria-label="撤销 Ctrl+Z" data-tip="撤销 (Ctrl+Z)" disabled={!history.length || locked || extracting} onClick={undo}><Undo2 size={16} /></button>
-    <button className="icon-button canvas-tool" title="重做 Ctrl+Shift+Z" aria-label="重做 Ctrl+Shift+Z" data-tip="重做 (Ctrl+Shift+Z)" disabled={!future.length || locked || extracting} onClick={redo}><Redo2 size={16} /></button>
+    <button className="icon-button canvas-tool" title="撤销 Ctrl+Z" aria-label="撤销 Ctrl+Z" data-tip="撤销 (Ctrl+Z)" disabled={!history.length || locked || extracting} onClick={undo}><Undo2 size={16} strokeWidth={1.75} /></button>
+    <button className="icon-button canvas-tool" title="重做 Ctrl+Shift+Z" aria-label="重做 Ctrl+Shift+Z" data-tip="重做 (Ctrl+Shift+Z)" disabled={!future.length || locked || extracting} onClick={redo}><Redo2 size={16} strokeWidth={1.75} /></button>
   </div>;
   const inspector =
     selection.length > 0 && box && document ? (

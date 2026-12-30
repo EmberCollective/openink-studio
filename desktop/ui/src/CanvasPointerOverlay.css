@@ -4,5 +4,5 @@
 .canvas-crosshair-x, .canvas-crosshair-y { position: absolute; opacity: 0.65; }
 .canvas-crosshair-x { left: 0; right: 0; border-top: 1px dashed var(--accent); }
 .canvas-crosshair-y { top: 0; bottom: 0; border-left: 1px dashed var(--accent); }
-.canvas-pointer-readout { position: absolute; left: 14px; bottom: 8px; z-index: 8; pointer-events: none; background: transparent; border: 0; border-radius: var(--radius-sm); padding: 0; color: var(--text-muted); font: 11px/1.55 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: none; }
+.canvas-pointer-readout { position: absolute; left: 14px; bottom: 8px; z-index: 8; pointer-events: none; background: transparent; border: 0; border-radius: var(--radius-sm); padding: 0; color: var(--text-muted); font-family: var(--font-mono); font-size: var(--font-size-micro); line-height: 1.55; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: none; }
 .canvas-pointer-readout span { display: block; }

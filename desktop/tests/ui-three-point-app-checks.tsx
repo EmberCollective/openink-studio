@@ -40,7 +40,7 @@ export async function run() {
     await poll({ type: "connected", port: "MOCK" }, idle);
     await click("确认 1 条并继续"); await select("校准方式", "three");
     await click("已对齐第一点，确认并移向第二点");
-    assert.equal(button("设备控制").getAttribute("aria-pressed"), "true", "Starting calibration switches to device controls");
+    assert.equal(button("控制").getAttribute("aria-pressed"), "true", "Starting calibration switches to device controls");
     await poll({ type: "origin_mode", automatic: false }, { type: "calibration_changed", origin: [160, 0] }, { type: "registration_changed", scale: 1, rotation_deg: 0 }, stopped, idle);
     assert.equal(commands().at(-1).type, "move_to");
     await poll(stopped, idle);
@@ -53,7 +53,7 @@ export async function run() {
     assert.equal(commands().filter(c => c.type === "move_to").length, moves, "A matrix event alone does not stand in for second-point capture");
     await poll({ type: "registration_point_captured", index: 2 }, stopped, idle);
     assert.equal(commands().at(-1).type, "move_to");
-    assert.equal(button("设备控制").getAttribute("aria-pressed"), "true", "Third-point movement switches back to device controls");
+    assert.equal(button("控制").getAttribute("aria-pressed"), "true", "Third-point movement switches back to device controls");
     assert.equal(button("先应用背景").disabled, true, "Applying the background is locked during the move to point three");
     assert.equal([...document.querySelectorAll("button")].some(b => b.textContent?.trim() === "开始书写"), false);
     await poll(stopped, idle); if (button("画板").getAttribute("aria-pressed") !== "true") await click("画板"); await click("已对齐第三点，完成校准");

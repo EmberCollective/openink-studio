@@ -69,7 +69,6 @@ import {
   Minus,
   MousePointer2,
   PenLine,
-  Play,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -77,12 +76,10 @@ import {
   Save,
   Settings,
   Settings2,
-  Layers,
   Terminal,
   Trash2,
   Type,
   Upload,
-  Usb,
   X,
 } from "lucide-react";
 
@@ -280,14 +277,12 @@ function CanvasNumber({
   );
 }
 function Section({
-  icon,
   title,
   aside,
   collapsible = false,
   defaultOpen = true,
   children,
 }: {
-  icon: ReactNode;
   title: string;
   aside?: ReactNode;
   collapsible?: boolean;
@@ -299,10 +294,7 @@ function Section({
     return (
       <section className="section">
         <div className="section-heading">
-          <span>
-            {icon}
-            {title}
-          </span>
+          <span>{title}</span>
           {aside}
         </div>
         {children}
@@ -320,7 +312,6 @@ function Section({
       >
         <span>
           <ChevronRight className="section-chevron" size={14} />
-          {icon}
           {title}
         </span>
         {aside && (
@@ -2515,7 +2506,7 @@ export default function App() {
               <fieldset className="panel-fieldset" disabled={machineBusy}>
                 <div className="panel-scroll">
                   <div className="workspace-tab-content" hidden={leftTab !== "board"}>
-                  {paperWizard ? <PaperBackgroundWizard key={`${paperWizard.kind}-${paperWizard.newPage}`} kind={paperWizard.kind} width={paperDraftSize?.width_mm || template.width_mm} height={paperDraftSize?.height_mm || template.height_mm} python={options.python_path} locked={machineBusy || !!busy} calibrated={paperCalibrated} canvasHost={paperCornerHost} onStageChange={setPaperStage} onGuideEditor={setPaperGuideEditor} onPreview={setPaperPreview} onCalibration={beginPaperCalibration} onApply={applyPaperBackground} onCancel={() => void cancelPaperBackground()} onSizeChange={(width_mm, height_mm) => setPaperDraftSize({ width_mm, height_mm })} /> : <Section icon={<Image size={16} />} title="纸张背景" collapsible defaultOpen>
+                  {paperWizard ? <PaperBackgroundWizard key={`${paperWizard.kind}-${paperWizard.newPage}`} kind={paperWizard.kind} width={paperDraftSize?.width_mm || template.width_mm} height={paperDraftSize?.height_mm || template.height_mm} python={options.python_path} locked={machineBusy || !!busy} calibrated={paperCalibrated} canvasHost={paperCornerHost} onStageChange={setPaperStage} onGuideEditor={setPaperGuideEditor} onPreview={setPaperPreview} onCalibration={beginPaperCalibration} onApply={applyPaperBackground} onCancel={() => void cancelPaperBackground()} onSizeChange={(width_mm, height_mm) => setPaperDraftSize({ width_mm, height_mm })} /> : <Section title="纸张背景" collapsible defaultOpen>
                     <div className="action-stack">
                       <button className="button full action-tile" disabled={!editPolicy.canEditDocument} onClick={() => importBackground("pdf")}>
                         <FileText size={15} />
@@ -2535,18 +2526,9 @@ export default function App() {
                     </div>}
                   </Section>}
                   <fieldset className="panel-fieldset" disabled={!!paperWizard}><Section
-                    icon={<Layers3 size={16} />}
                     title="版面设置"
                     collapsible
                     defaultOpen
-                    aside={
-                      <button
-                        className="text-button"
-                        onClick={() => setModal("templates")}
-                      >
-                        模板库 <ChevronRight size={12} />
-                      </button>
-                    }
                   >
                     <button
                       className="template-card"
@@ -2646,16 +2628,9 @@ export default function App() {
                     </button>
                   </Section></fieldset>
                 <Section
-                  icon={<Crosshair size={16} />}
                   title="纸面校准"
                   collapsible
                   defaultOpen
-                  aside={
-                    <span className={`small-status ${isPaperCalibrated ? "online" : ""}`}>
-                      <i />
-                      {isPaperCalibrated ? "已校准" : automaticOrigin ? "自动原点" : "待校准"}
-                    </span>
-                  }
                 >
                   <RegistrationSettingsPanel
                     controller={regController}
@@ -2665,14 +2640,14 @@ export default function App() {
                     onStartCalibration={openCalibrationConsole}
                   />
                 </Section>
-                <Section icon={<Crosshair size={16} />} title="坐标与机器参考" collapsible defaultOpen={false}>
+                <Section title="坐标与机器参考" collapsible defaultOpen={false}>
                   <Toggle checked={showMachineReference} onChange={setShowMachineReference} label="显示机器虚影" disabled={machineBusy || !!paperWizard} />
                   <Toggle checked={straightenEditingView} onChange={setStraightenEditingView} label="编辑时画布转正" disabled={machineBusy || !!paperWizard} />
                   <details className="sub-fold"><summary>方向参考说明<ChevronRight size={13} /></summary><div className="sub-fold-body"><p className="field-note">定位、预览与书写统一使用背景机器坐标；转正仅改变编辑显示，虚影不代表实际尺寸或可书写范围。</p></div></details>
                 </Section>
                   </div>
                   <div className="workspace-tab-content" hidden={leftTab !== "materials"}>
-                  <Section icon={<Type size={17} />} title="插入素材">
+                  <Section title="插入素材">
                     <div className="segmented">
                       <button
                         className={tab === "text" ? "active" : ""}
@@ -3163,10 +3138,10 @@ export default function App() {
                 onBlurCapture={() => setToolbarTip(null)}
               >
                 <div className="canvas-edit-tools" role="group" aria-label="画布编辑工具">
-                  <button className={`icon-button canvas-tool ${canvasTool === "select" && !selectingAlignmentPoint ? "selected" : ""}`} aria-label="选择" aria-pressed={canvasTool === "select" && !selectingAlignmentPoint} title="选择：选择或移动笔画" data-tip="选择：框选或移动笔画" onClick={() => { setSelectingAlignmentPoint(false); setCanvasTool("select"); }}><MousePointer2 size={17} /></button>
-                  <button className={`icon-button canvas-tool ${canvasTool === "pan" ? "selected" : ""}`} aria-label="拖动" aria-pressed={canvasTool === "pan"} title="拖动：拖动画布（也可按住空格）" data-tip="拖动：拖动画布（按住空格）" onClick={() => { setSelectingAlignmentPoint(false); setCanvasTool("pan"); }}><Hand size={17} /></button>
-                  <button className={`icon-button canvas-tool ${selectingAlignmentPoint ? "selected" : ""}`} aria-label="设置定位点1" aria-pressed={selectingAlignmentPoint} disabled={machineBusy || !!busy || registrationLocked || inkFontOpen || !!paperWizard} title="设置定位点1：在纸张上选择定位点1，然后在纸面定位中对准并确认" data-tip="设置定位点 1：在纸面点击指定对位原点" onClick={() => { setCanvasTool("select"); setSelectingAlignmentPoint(value => !value); }}><Crosshair size={17} /></button>
-                  <span className="tool-divider" />
+                  <button className={`icon-button canvas-tool ${canvasTool === "select" && !selectingAlignmentPoint ? "selected" : ""}`} aria-label="选择" aria-pressed={canvasTool === "select" && !selectingAlignmentPoint} title="选择：选择或移动笔画" data-tip="选择：框选或移动笔画" onClick={() => { setSelectingAlignmentPoint(false); setCanvasTool("select"); }}><MousePointer2 size={16} strokeWidth={1.75} /></button>
+                  <button className={`icon-button canvas-tool ${canvasTool === "pan" ? "selected" : ""}`} aria-label="拖动" aria-pressed={canvasTool === "pan"} title="拖动：拖动画布（也可按住空格）" data-tip="拖动：拖动画布（按住空格）" onClick={() => { setSelectingAlignmentPoint(false); setCanvasTool("pan"); }}><Hand size={16} strokeWidth={1.75} /></button>
+                  <button className={`icon-button canvas-tool ${selectingAlignmentPoint ? "selected" : ""}`} aria-label="设置定位点1" aria-pressed={selectingAlignmentPoint} disabled={machineBusy || !!busy || registrationLocked || inkFontOpen || !!paperWizard} title="设置定位点1：在纸张上选择定位点1，然后在纸面定位中对准并确认" data-tip="设置定位点 1：在纸面点击指定对位原点" onClick={() => { setCanvasTool("select"); setSelectingAlignmentPoint(value => !value); }}><Crosshair size={16} strokeWidth={1.75} /></button>
+                  {activeEditor.displayDocument && <span className="tool-divider" aria-hidden="true" />}
                   {activeEditor.toolbar}
                 </div>
                 {activeEditor.historyToolbar}
@@ -3332,7 +3307,7 @@ export default function App() {
               <nav className="workspace-tabs" aria-label="右侧面板">
                 <button aria-pressed={rightTab === "properties"} onClick={() => setRightTab("properties")}>属性</button>
                 <button aria-pressed={rightTab === "planning"} onClick={() => setRightTab("planning")}>线路</button>
-                <button aria-pressed={rightTab === "machine"} onClick={() => setRightTab("machine")}>设备控制</button>
+                <button aria-pressed={rightTab === "machine"} onClick={() => setRightTab("machine")}>控制</button>
                 <button aria-pressed={rightTab === "writing"} onClick={() => setRightTab("writing")}>书写</button>
               </nav>
               <div className="panel-scroll" ref={rightScroll}>
@@ -3341,9 +3316,9 @@ export default function App() {
                   {activeEditor.inspector || <div className="selection-empty"><strong>选区变换</strong><p className="field-note">选中画布路径后调整位置、尺寸与旋转</p></div>}
                 </div>
                 <div className="workspace-tab-content" hidden={rightTab !== "planning"}>
-                {preparedDoc && <Section icon={<Layers size={16} />} title={`第 ${canvasPage + 1} 页 · 任务批次`} collapsible defaultOpen><BatchPanel document={preparedDoc} current={currentBatch.id} written={writtenIds} disabled={!editPolicy.canEditDocument || !!busy || inkFontOpen || !!paperWizard} selection={editor.selection} review={batchReview.has(reviewKey)} onSelect={setSelectedBatch} onAssign={assignSelectionToBatch} onChange={changeBatches} onReview={() => { if (editingBlocked()) return; setBatchReview(old => { const next = new Set(old); next.delete(reviewKey); return next; }); }} /></Section>}
+                {preparedDoc && <Section title={`第 ${canvasPage + 1} 页 · 任务批次`} collapsible defaultOpen><BatchPanel document={preparedDoc} current={currentBatch.id} written={writtenIds} disabled={!editPolicy.canEditDocument || !!busy || inkFontOpen || !!paperWizard} selection={editor.selection} review={batchReview.has(reviewKey)} onSelect={setSelectedBatch} onAssign={assignSelectionToBatch} onChange={changeBatches} onReview={() => { if (editingBlocked()) return; setBatchReview(old => { const next = new Set(old); next.delete(reviewKey); return next; }); }} /></Section>}
                 {visibleRoute && routeInspection && <p className="field-note" role="status">第 {routeInspection.index} 笔 · {routeInspection.kind} · ({routeInspection.from.x.toFixed(2)}, {routeInspection.from.y.toFixed(2)}) → ({routeInspection.to.x.toFixed(2)}, {routeInspection.to.y.toFixed(2)}) · {routeInspection.distance.toFixed(2)} mm</p>}
-                <Section icon={<PenLine size={16} />} title="线路规划" collapsible defaultOpen>
+                <Section title="线路规划" collapsible defaultOpen>
                       <div className="action-row">
                         <button className="button" disabled={!!busy || !preparedDoc?.strokes.length} onClick={optimizeRoute}>重新计算走线</button>
                         <button className="button" disabled={machineBusy || !preparedDoc?.strokes.length} onClick={compareRouteOptions}>优化书写对照</button>
@@ -3369,7 +3344,6 @@ export default function App() {
                 </div>
                 <div className="workspace-tab-content" hidden={rightTab !== "machine"}>
                 <Section
-                  icon={<Usb size={16} />}
                   title="设备连接"
                   collapsible
                   defaultOpen
@@ -3452,7 +3426,7 @@ export default function App() {
                     baud
                   </div>
                 </Section>
-                <Section icon={<MousePointer2 size={16} />} title="手动控制" collapsible defaultOpen>
+                <Section title="手动控制" collapsible defaultOpen>
                   <div className="speed-row manual-speed-row">
                     <span>
                       <i className="speed-dot travel" />
@@ -3567,7 +3541,7 @@ export default function App() {
                     </button>
                   </div>
                 </Section>
-                <Section icon={<Crosshair size={16} />} title="指定位置与电动返回" collapsible defaultOpen={false}>
+                <Section title="指定位置与电动返回" collapsible defaultOpen={false}>
                     <button className="button full" disabled={!canJog || !!busy || registrationLocked || !!paperWizard} title="先将笔尖对准定位点1；点击后自动抬笔并确认对位，不移动 XY" onClick={() => void alignTipToFirstPoint()}>将笔尖设定在定位点1</button>
                   <fieldset
                     className="calibration-controls"
@@ -3616,7 +3590,7 @@ export default function App() {
                 </Section>
                 </div>
                 <div className="workspace-tab-content" hidden={rightTab !== "writing"}>
-                <Section icon={<Settings2 size={16} />} title="书写参数" collapsible defaultOpen>
+                <Section title="书写参数" collapsible defaultOpen>
                   <div className="speed-row">
                     <span>
                       <i className="speed-dot ink" />
@@ -3663,7 +3637,6 @@ export default function App() {
               </div>
               <div className="task-fixed">
                 <Section
-                  icon={<Play size={16} />}
                   title="任务控制"
                   aside={
                     !running && !calibrationActive && !needsPaperCalibration ? (
@@ -4341,12 +4314,12 @@ export default function App() {
                 {modal === "settings" && (
                   <div className="settings-panels">
                     <section className="settings-panel">
-                      <h3 className="settings-panel-title"><Crosshair size={14} />机器方向</h3>
+                      <h3 className="settings-panel-title">机器方向</h3>
                       <Toggle label="X/Y 轴对调" checked={swapXY} onChange={changeSwapXY} disabled={!!connected || connecting || machineBusy} />
                       <p className="field-note">按机型交换控制器的 X/Y 轴，书写和点动方向一起调整。请断开连接后修改，再重新校准。</p>
                     </section>
                     <section className="settings-panel">
-                      <h3 className="settings-panel-title"><Terminal size={14} />转换工具</h3>
+                      <h3 className="settings-panel-title">转换工具</h3>
                       <p className="settings-panel-note">SVG 原生解析；PDF、图片与字体中心线转换使用本机 Python 与 AutoTrace。</p>
                       <Field label="Python 可执行文件">
                         <input
@@ -4399,7 +4372,7 @@ export default function App() {
                       </Field>
                     </section>
                     <section className="settings-panel">
-                      <h3 className="settings-panel-title"><Settings2 size={14} />转换参数</h3>
+                      <h3 className="settings-panel-title">转换参数</h3>
                       <div className="field-grid">
                         <NumberField
                           label="转换分辨率"
