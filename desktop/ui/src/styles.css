@@ -4741,3 +4741,14 @@ textarea.text-input {
     padding: 0;
   }
 }
+
+/* Keep InkFontImport calibration page selector inline on one left-aligned row */
+.inkfont-dialog .ink-import .ink-calibration-page {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+.inkfont-dialog .ink-import .ink-calibration-page select {
+  width: min(260px, 60%);
+}
