@@ -1,0 +1,263 @@
+name: Build Windows Snapshot Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref (branch or commit SHA) to build
+        required: false
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapshot-installer-${{ inputs.ref || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  AUTOTRACE_VERSION: 0.40.2
+  AUTOTRACE_WIN64_URL: https://github.com/autotrace/autotrace/releases/download/0.40.2/autotrace-0.40.2-win64-setup.exe
+  AUTOTRACE_WIN64_SHA256: 5aa11c789eca6600f161943a91318fa0748a1f905d8d537cf41e45343d623b2a
+
+jobs:
+  build-windows:
+    name: Build Windows x64 snapshot installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
+          persist-credentials: false
+
+      - name: Compute snapshot version and check public boundary
+        id: meta
+        shell: python
+        run: |
+          import json, os, pathlib, re, subprocess, tomllib
+
+          short_hash = subprocess.check_output(['git', 'rev-parse', '--short=7', 'HEAD'], text=True).strip()
+          pkg = json.loads(pathlib.Path('desktop/package.json').read_text(encoding='utf-8'))
+          base_version = re.sub(r'\+.*$', '', pkg['version'])
+          assert re.fullmatch(r'\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?', base_version), f'Invalid base version: {base_version}'
+
+          semver_version = f'{base_version}+{short_hash}'
+          display_version = f'v{semver_version}'
+
+          manifest = tomllib.loads(pathlib.Path('desktop/Cargo.toml').read_text(encoding='utf-8'))
+          assert 'private-gfont' not in manifest.get('features', {}), 'Public build must not include private-gfont feature'
+          assert 'openink-gfont' not in manifest.get('dependencies', {}), 'Public build must not include openink-gfont dependency'
+
+          lock = tomllib.loads(pathlib.Path('desktop/Cargo.lock').read_text(encoding='utf-8'))
+          assert not any(p['name'] == 'openink-gfont' for p in lock['package']), 'Public Cargo.lock must not include openink-gfont'
+
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f'short_hash={short_hash}\n')
+              out.write(f'semver_version={semver_version}\n')
+              out.write(f'display_version={display_version}\n')
+          print(f'Snapshot version: {display_version} (SemVer: {semver_version})')
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            desktop/ui/package-lock.json
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop -> target
+
+      - name: Setup Python 3.12 (x64)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+
+      - name: Cache PP-OCRv5 server ONNX models
+        uses: actions/cache@v4
+        with:
+          path: .cache/ocr-models
+          key: openink-ppocrv5-server-0f8846b1-e0938540
+
+      - name: Download and verify AutoTrace Windows x64
+        shell: python
+        run: |
+          import hashlib, os, pathlib, shutil, subprocess, time, urllib.request
+
+          version = os.environ['AUTOTRACE_VERSION']
+          url = os.environ['AUTOTRACE_WIN64_URL']
+          expected = os.environ['AUTOTRACE_WIN64_SHA256'].lower()
+
+          cache = pathlib.Path('.cache')
+          cache.mkdir(parents=True, exist_ok=True)
+          installer = cache / f'autotrace-{version}-win64-setup.exe'
+
+          last_err = None
+          for attempt in range(1, 4):
+              try:
+                  req = urllib.request.Request(url, headers={'User-Agent': 'openink-studio-snapshot'})
+                  with urllib.request.urlopen(req, timeout=60) as resp:
+                      installer.write_bytes(resp.read())
+                  last_err = None
+                  break
+              except Exception as exc:
+                  last_err = exc
+                  if attempt < 3:
+                      time.sleep(5 * attempt)
+          if last_err is not None:
+              raise last_err
+
+          actual = hashlib.sha256(installer.read_bytes()).hexdigest().lower()
+          assert actual == expected, f'AutoTrace SHA-256 mismatch: expected {expected}, got {actual}'
+
+          raw_dir = cache / 'autotrace-raw'
+          if raw_dir.exists():
+              shutil.rmtree(raw_dir)
+          seven_zip = shutil.which('7z') or r'C:\Program Files\7-Zip\7z.exe'
+          assert pathlib.Path(seven_zip).is_file(), f'7z not found: {seven_zip}'
+          subprocess.run([seven_zip, 'x', str(installer), f'-o{raw_dir}', '-y'], check=True)
+
+      - name: Stage public Windows runtime and OCR models
+        shell: python
+        run: |
+          import subprocess, sys
+          subprocess.run(
+              [
+                  sys.executable,
+                  'tools/package_desktop_runtime.py',
+                  'stage',
+                  '--autotrace', '.cache/autotrace-raw',
+                  '--stage', '.cache/runtime-public',
+                  '--ocr-models', '.cache/ocr-models',
+                  '--download-models',
+              ],
+              check=True,
+          )
+
+      - name: Install desktop npm dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm.cmd --prefix desktop ci
+          npm.cmd --prefix desktop/ui ci
+
+      - name: Stamp snapshot version (0.5.5+hash)
+        shell: python
+        env:
+          SEMVER_VERSION: ${{ steps.meta.outputs.semver_version }}
+        run: |
+          import json, os, pathlib, subprocess
+
+          semver = os.environ['SEMVER_VERSION']
+          pkg_path = pathlib.Path('desktop/package.json')
+          pkg = json.loads(pkg_path.read_text(encoding='utf-8'))
+          pkg['version'] = semver
+          pkg_path.write_text(json.dumps(pkg, indent=2) + '\n', encoding='utf-8', newline='\n')
+          subprocess.run(['node', 'desktop/scripts/sync-version.mjs'], check=True)
+
+      - name: Run frontend build and unit tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm.cmd --prefix desktop/ui run build
+          $tests = @(Get-ChildItem desktop/ui/src/*.test.mjs | Sort-Object Name | ForEach-Object { $_.FullName })
+          node --test $tests
+
+      - name: Run Python unit tests with staged runtime
+        shell: python
+        run: |
+          import subprocess
+          code = (
+              "import sys, unittest; sys.path.insert(0, '.'); "
+              "res = unittest.main(module=None, argv=['unittest', 'discover', '-s', 'tests', '-v'], exit=False); "
+              "sys.exit(0 if res.result.wasSuccessful() else 1)"
+          )
+          subprocess.run(['.cache/runtime-public/python/python.exe', '-c', code], check=True)
+
+      - name: Run Rust unit tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo test --manifest-path desktop/Cargo.toml --locked
+
+      - name: Build Windows NSIS installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $configPath = (Resolve-Path .cache/runtime-public/tauri-runtime.json).Path
+          npm.cmd --prefix desktop run build -- --bundles nsis --config $configPath
+
+      - name: Collect installer and generate SHA-256
+        shell: python
+        env:
+          DISPLAY_VERSION: ${{ steps.meta.outputs.display_version }}
+        run: |
+          import hashlib, os, pathlib, shutil
+
+          ver = os.environ['DISPLAY_VERSION']
+          nsis_dir = pathlib.Path('desktop/target/release/bundle/nsis')
+          matches = sorted(nsis_dir.glob('*-setup.exe'))
+          assert len(matches) == 1, f'Expected exactly one NSIS installer in {nsis_dir}, found {matches}'
+
+          dist = pathlib.Path('dist')
+          dist.mkdir(parents=True, exist_ok=True)
+          asset_name = f'OpenInk-Studio-{ver}-Windows-x64-public-setup.exe'
+          target = dist / asset_name
+          shutil.copy2(matches[0], target)
+
+          digest = hashlib.sha256()
+          with target.open('rb') as handle:
+              for chunk in iter(lambda: handle.read(1024 * 1024), b''):
+                  digest.update(chunk)
+          sha_hex = digest.hexdigest()
+          (dist / f'{asset_name}.sha256').write_text(f'{sha_hex}  {asset_name}\n', encoding='utf-8', newline='\n')
+          size_mb = target.stat().st_size / (1024 * 1024)
+          print(f'Built {asset_name} ({target.stat().st_size} bytes) sha256={sha_hex}')
+          summary_path = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary_path:
+              with open(summary_path, 'a', encoding='utf-8') as s:
+                  s.write(f'## Windows Snapshot Installer (`{ver}`)\n\n')
+                  s.write(f'- **File**: `{asset_name}` ({size_mb:.1f} MB)\n')
+                  s.write(f'- **SHA-256**: `{sha_hex}`\n')
+
+      - name: Extract and verify built installer payload
+        shell: python
+        env:
+          DISPLAY_VERSION: ${{ steps.meta.outputs.display_version }}
+        run: |
+          import os, pathlib, shutil, subprocess, sys
+
+          ver = os.environ['DISPLAY_VERSION']
+          asset = pathlib.Path('dist') / f'OpenInk-Studio-{ver}-Windows-x64-public-setup.exe'
+          verify_dir = pathlib.Path('.cache/verify-install')
+          if verify_dir.exists():
+              shutil.rmtree(verify_dir)
+          seven_zip = shutil.which('7z') or r'C:\Program Files\7-Zip\7z.exe'
+          assert pathlib.Path(seven_zip).is_file(), f'7z not found: {seven_zip}'
+          subprocess.run([seven_zip, 'x', str(asset), f'-o{verify_dir}', '-y'], check=True)
+          subprocess.run(
+              [sys.executable, 'tools/package_desktop_runtime.py', 'verify-installer', '--install-dir', str(verify_dir)],
+              check=True,
+          )
+
+      - name: Upload Windows snapshot installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-snapshot-installer
+          path: dist/*
+          compression-level: 0
+          retention-days: 14
