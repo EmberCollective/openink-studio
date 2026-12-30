@@ -346,6 +346,19 @@ function Section({
     </details>
   );
 }
+function BrandNibIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+      <g transform="translate(254 226) rotate(42)">
+        <path d="M 0 156 C 14 108, 52 60, 68 12 C 74 -8, 62 -46, 46 -78 L -46 -78 C -62 -46, -74 -8, -68 12 C -52 60, -14 108, 0 156 Z" fill="currentColor" />
+        <line x1="0" y1="164" x2="0" y2="20" stroke="#ffffff" strokeWidth="22" strokeLinecap="round" />
+        <circle cx="0" cy="20" r="28" fill="#ffffff" />
+        <path d="M -46 -104 L 46 -104 L 54 -152 C 55 -160, 49 -166, 40 -166 L -40 -166 C -49 -166, -55 -160, -54 -152 Z" fill="currentColor" />
+      </g>
+      <rect x="108" y="394" width="296" height="32" rx="16" fill="currentColor" />
+    </svg>
+  );
+}
 function SidebarIcon({ side, open }: { side: "left" | "right"; open: boolean }) {
   const splitX = side === "left" ? 6 : 10;
   return (
@@ -2345,7 +2358,7 @@ export default function App() {
     <DocumentEditLock.Provider value={!editPolicy.canEditDocument}>
     <div className="studio">
           <header className="topbar native-titlebar">
-            <span className="titlebar-brand" aria-label="OpenInk Studio"><PenLine size={18} /></span>
+            <span className="titlebar-brand" aria-label="OpenInk Studio"><BrandNibIcon /></span>
             <nav className="application-menus" aria-label="应用菜单" onClick={event => {
               const button = (event.target as Element).closest("button");
               if (button && !button.disabled) event.currentTarget.querySelectorAll("details").forEach(menu => menu.open = false);
