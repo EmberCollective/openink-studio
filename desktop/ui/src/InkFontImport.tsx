@@ -555,8 +555,8 @@ export function InkFontImport({pack,onSaved,onCancel,options:initial}: {pack:Ink
                 <svg className="ink-fit-preview" viewBox={`0 0 ${previewPage.width} ${previewPage.height}`} aria-label="切字与拟合预览">
                   {(previewMode!=="curves"||!matches)&&<image href={previewPage.image_data_url} width={previewPage.width} height={previewPage.height} opacity={previewMode==="overlay"&&matches?0.35:1}/>}
                   {matches&&result?.candidates.map(c=>previewMode==="boxes"
-                    ? <rect key={c.id} x={c.bounds[0]} y={c.bounds[1]} width={c.bounds[2]} height={c.bounds[3]} fill="transparent" stroke={c.needs_review?"#dc2626":"#2563eb"} strokeWidth="1" vectorEffect="non-scaling-stroke"><title>{c.character}</title></rect>
-                    : !c.dirty&&<g key={c.id} transform={glyphPageTransform(c.bounds)}>{c.strokes.map((stroke,i)=><polyline key={i} points={stroke.map(p=>`${p.x},${p.y}`).join(" ")} fill="none" stroke="#2563eb" strokeWidth="1.2" vectorEffect="non-scaling-stroke"/>)}</g>
+                    ? <rect key={c.id} x={c.bounds[0]} y={c.bounds[1]} width={c.bounds[2]} height={c.bounds[3]} fill="transparent" stroke={c.needs_review?"#dc2626":"#2b579a"} strokeWidth="1" vectorEffect="non-scaling-stroke"><title>{c.character}</title></rect>
+                    : !c.dirty&&<g key={c.id} transform={glyphPageTransform(c.bounds)}>{c.strokes.map((stroke,i)=><polyline key={i} points={stroke.map(p=>`${p.x},${p.y}`).join(" ")} fill="none" stroke="#2b579a" strokeWidth="1.2" vectorEffect="non-scaling-stroke"/>)}</g>
                   )}
                 </svg>
               </div>
@@ -611,8 +611,8 @@ export function InkFontImport({pack,onSaved,onCancel,options:initial}: {pack:Ink
             <div className="ink-crop-preview-wrap">
               <svg className="ink-import-page" ref={svg} viewBox={context.join(" ")} preserveAspectRatio="xMidYMid meet" aria-label="单字附近原稿" tabIndex={0} onPointerMove={e=>{const d=drag.current,p=pointer(e);if(!d||!p||d.pointer!==e.pointerId)return;const dx=p.x-d.x,dy=p.y-d.y;bounds(d.corner?[d.bounds[0],d.bounds[1],d.bounds[2]+dx,d.bounds[3]+dy]:[d.bounds[0]+dx,d.bounds[1]+dy,d.bounds[2],d.bounds[3]],false);}} onPointerUp={endDrag} onPointerCancel={cancelDrag} onLostPointerCapture={()=>{if(drag.current)cancelDrag();}} onKeyDown={e=>{if(e.key==="Escape"&&drag.current){e.preventDefault();cancelDrag();}}}>
                 <image href={result.image_data_url} width={result.width} height={result.height} preserveAspectRatio="xMidYMid meet"/>
-                <rect x={current.bounds[0]} y={current.bounds[1]} width={current.bounds[2]} height={current.bounds[3]} fill="transparent" stroke="#2563eb" strokeWidth="2" vectorEffect="non-scaling-stroke" onPointerDown={e=>startDrag(e,false)}/>
-                <circle cx={current.bounds[0]+current.bounds[2]} cy={current.bounds[1]+current.bounds[3]} r={context[2]/32} fill="#2563eb" aria-label="拖动缩放边框" onPointerDown={e=>startDrag(e,true)}/>
+                <rect x={current.bounds[0]} y={current.bounds[1]} width={current.bounds[2]} height={current.bounds[3]} fill="transparent" stroke="#2b579a" strokeWidth="2" vectorEffect="non-scaling-stroke" onPointerDown={e=>startDrag(e,false)}/>
+                <circle cx={current.bounds[0]+current.bounds[2]} cy={current.bounds[1]+current.bounds[3]} r={context[2]/32} fill="#2b579a" aria-label="拖动缩放边框" onPointerDown={e=>startDrag(e,true)}/>
               </svg>
             </div>
             <div className="ink-crop-actions">

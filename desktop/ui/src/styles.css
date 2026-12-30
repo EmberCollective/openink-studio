@@ -17,14 +17,14 @@
   --text-muted: #696d76;
   --text-placeholder: #8a8f99;
 
-  /* Single pure blue accent */
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-text: #1d4ed8;
-  --accent-soft: #eff6ff;
-  --accent-soft-hover: #dbeafe;
-  --accent-border: #bfdbfe;
-  --accent-ring: rgba(37, 99, 235, 0.32);
+  /* Single calm deep blue accent (Word Classic Blue) */
+  --accent: #2b579a;
+  --accent-hover: #22467d;
+  --accent-text: #23477f;
+  --accent-soft: #eef3f9;
+  --accent-soft-hover: #dee8f4;
+  --accent-border: #c4d4ea;
+  --accent-ring: rgba(43, 87, 154, 0.28);
 
   /* Solid dark emphasis (secondary CTA) */
   --ink-solid: #171717;
