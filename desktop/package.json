@@ -1,7 +1,7 @@
 {
   "name": "openink-studio-desktop",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.0-preview",
   "license": "GPL-3.0-only",
   "scripts": {
     "lint": "npm run lint:dead-code && npm run lint:colors && npm run lint:radii && npm run lint:scrollbars && npm run lint:workbench && npm run lint:spacing && npm run lint:controls && npm run lint:typography",

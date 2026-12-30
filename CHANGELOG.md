@@ -1,6 +1,6 @@
 # 更新日志
 
-## 1.0.0 · 2026-12-31
+## 1.0.0 Preview · 2026-12-31
 
 ### Feat（新增）
 
@@ -16,7 +16,7 @@
 
 ### 安装与使用提示
 
-下载 `OpenInk-Studio-1.0.0-Windows-x64-public-setup.exe`，双击按向导安装，可通过同名 `.sha256` 文件校验完整性。安装包已内置 Python、AutoTrace 和离线手写识别依赖；系统缺少 Microsoft Edge WebView2 Runtime 时，安装向导可能需要联网补装。
+下载 `OpenInk-Studio-1.0.0-preview-Windows-x64-public-setup.exe`，双击按向导安装，可通过同名 `.sha256` 文件校验完整性。安装包已内置 Python、AutoTrace 和离线手写识别依赖；系统缺少 Microsoft Edge WebView2 Runtime 时，安装向导可能需要联网补装。
 
 公开版支持普通字体、SVG、PDF、图片及 OpenInk 字包，不包含原厂 gfont 导入功能。本版已完成前端自动化测试与浏览器界面验收，Windows 实机安装及硬件书写仍待真机验证。
 
