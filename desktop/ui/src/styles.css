@@ -4742,13 +4742,32 @@ textarea.text-input {
   }
 }
 
-/* Keep InkFontImport calibration page selector inline on one left-aligned row */
-.inkfont-dialog .ink-import .ink-calibration-page {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-2);
+/* InkFontImport red stop CTA & InkGlyphEditor properties panel toggle */
+.inkfont-dialog .button.danger.ink-stop-cta {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
 }
-.inkfont-dialog .ink-import .ink-calibration-page select {
-  width: min(260px, 60%);
+.inkfont-dialog .button.danger.ink-stop-cta:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+.inkfont-dialog .ink-editor .ink-props-toggle {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.inkfont-dialog .ink-editor .ink-props-toggle:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.inkfont-dialog .ink-editor .ink-props-toggle[aria-pressed="true"] {
+  background: transparent;
+  border: 0;
+  color: var(--text-primary);
 }
