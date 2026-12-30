@@ -62,9 +62,9 @@ export async function projectChecks(){
   assert.equal(requests.some(r=>r.name==='device_command'&&r.args.command.type==='forget_calibration'),true,'Opening clears the previous device session while preserving page scales');
   assert.equal([...document.querySelectorAll('button')].some(b=>b.textContent?.trim()==='重置到画布左上角'),false,'No separate work-origin configuration');
   events.push({type:'connected',port:'MOCK'},{type:'status',status:{state:'Idle',position:[0,0,0],wco:[0,0,0]}});await poll();
-  assert.ok(document.body.textContent?.includes('请用两点校准当前旋转；横纵比例沿用保存值'));
   assert.equal(requests.some(r=>r.name==='device_command'&&r.args.command.type==='apply_registration'),false,'Opening must not apply the saved rotation');
-  assert.equal(button('开始书写').disabled,true,'Saved project needs two-point rotation calibration');
+  assert.equal([...document.querySelectorAll('button')].some(b=>b.textContent?.trim()==='开始书写'),false,'Saved project needs two-point rotation calibration before writing');
+  await click('开始校准');
   await click('已对齐第一点，确认并移向第二点');
   assert.deepEqual(requests.filter(r=>r.name==='device_command').at(-1)!.args.command,{type:'begin_registration',canvas_x:210,canvas_y:0,preserve_scale:[0.8,1.2]});
   events.push({type:'error',message:'mock rotation-only calibration pause'},{type:'positioning',active:false});await poll();

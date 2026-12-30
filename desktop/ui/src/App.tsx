@@ -19,7 +19,7 @@ import { PaperBackgroundWizard, type GuideEditorState } from "./PaperBackgroundW
 import { blankBackground, guideLineNumber, validTextSettings, DEFAULT_SPACE_EM, type BackgroundPage, type GuideLine, type TextSettings } from "./paperModel";
 import Toggle from "./Toggle";
 import RegistrationHandles from "./RegistrationHandles";
-import { RegistrationPanel, type RegistrationProfile, type RegistrationSetup } from "./RegistrationPanel";
+import { RegistrationPrimaryButton, RegistrationSettingsPanel, useRegistrationController, type RegistrationProfile, type RegistrationSetup } from "./RegistrationPanel";
 import { machineScene } from "./machineScene";
 import { identityRegistration, registrationMatrix, registrationScales, scaledRegistration, type Registration } from "./coordinateGeometry";
 import { ensureStrokeIds, unwrittenDocument, completedStrokeIds, resetWrittenSelection, markCompletedStroke } from "./writtenTracking";
@@ -28,8 +28,6 @@ import { useRoutePlan, type RouteSnapshot } from "./useRoutePlan";
 import { RouteOverlay, inspectRouteStroke, type RouteInspection } from "./RouteOverlay";
 import { RouteComparison, canApplyRouteVariant, type RouteComparisonResult, type RouteVariant } from "./RouteComparison";
 import { calibratedRouteComparison } from "./routeMetrics";
-import { JobTiming } from "./JobTiming";
-import { beginJobTiming, cancelJobTiming, emptyJobTiming, updateJobTiming } from "./jobTimingModel";
 import { DocumentEditLock, documentEditPolicy } from "./documentEditPolicy";
 import { writableArea } from "./writableArea";
 import { applyLayoutToPages, applyScaleToPages, normalizeLayouts, resizePositioning, type Layout } from "./layoutGeometry";
@@ -46,7 +44,6 @@ import {
   boundsOf,
   movePaths,
   resizePaths,
-  rotatePaths,
 } from "./editorGeometry";
 import {
   ArrowDown,
@@ -69,7 +66,6 @@ import {
   Image,
   Layers3,
   LoaderCircle,
-  Maximize2,
   Minus,
   MousePointer2,
   Pause,
@@ -83,7 +79,6 @@ import {
   Save,
   Settings,
   Settings2,
-  Square,
   Layers,
   Terminal,
   Trash2,
@@ -92,7 +87,6 @@ import {
   Upload,
   Usb,
   X,
-  ZoomIn,
 } from "lucide-react";
 
 type Point = { x: number; y: number };
@@ -359,19 +353,22 @@ function BrandNibIcon() {
   );
 }
 function SidebarIcon({ side, open }: { side: "left" | "right"; open: boolean }) {
-  const splitX = side === "left" ? 6 : 10;
+  const splitX = side === "left" ? 5.5 : 10.5;
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75" stroke="currentColor" strokeWidth="1.25" />
-      {open ? (
-        side === "left" ? (
-          <path d="M3.5 2.75H6V13.25H3.5C2.5335 13.25 1.75 12.4665 1.75 11.5V4.5C1.75 3.5335 2.5335 2.75 3.5 2.75Z" fill="currentColor" />
-        ) : (
-          <path d="M10 2.75H12.5C13.4665 2.75 14.25 3.5335 14.25 4.5V11.5C14.25 12.4665 13.4665 13.25 12.5 13.25H10V2.75Z" fill="currentColor" />
-        )
-      ) : (
-        <line x1={splitX} y1="2.75" x2={splitX} y2="13.25" stroke="currentColor" strokeWidth="1.25" />
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      {open && (
+        <path
+          d={
+            side === "left"
+              ? "M3 2.75H5.5V13.25H3C2.3096 13.25 1.75 12.6904 1.75 12V4C1.75 3.3096 2.3096 2.75 3 2.75Z"
+              : "M10.5 2.75H13C13.6904 2.75 14.25 3.3096 14.25 4V12C14.25 12.6904 13.6904 13.25 13 13.25H10.5V2.75Z"
+          }
+          fill="currentColor"
+          fillOpacity="0.16"
+        />
       )}
+      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" stroke="currentColor" strokeWidth="1.05" />
+      <line x1={splitX} y1="2.75" x2={splitX} y2="13.25" stroke="currentColor" strokeWidth="1.05" />
     </svg>
   );
 }
@@ -467,7 +464,24 @@ export default function App() {
   const [glyphFonts, setGlyphFonts] = useState<GlyphFont[]>([]);
   const [glyphFont, setGlyphFont] = useState("");
   const [inkFontOpen, setInkFontOpen] = useState(false);
-  const [toolbarTip, setToolbarTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const aboutRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aboutOpen) return;
+    const onPointer = (event: MouseEvent) => {
+      if (aboutRef.current && !aboutRef.current.contains(event.target as Node)) setAboutOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAboutOpen(false);
+    };
+    window.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [aboutOpen]);
+  const [toolbarTip, setToolbarTip] = useState<{ text: string; x: number; y: number; above?: boolean; right?: boolean } | null>(null);
   function showToolbarTip(container: HTMLElement | null, target: EventTarget | null, clientX?: number, clientY?: number) {
     let el = target instanceof Element ? target.closest<HTMLElement>("[data-tip]") : null;
     if (!el && container && clientX !== undefined && clientY !== undefined) {
@@ -485,9 +499,11 @@ export default function App() {
       return;
     }
     const rect = el.getBoundingClientRect();
-    const x = Math.max(88, Math.min(window.innerWidth - 88, rect.left + rect.width / 2));
-    const y = rect.bottom + 6;
-    setToolbarTip(prev => (prev && prev.text === tipText && Math.abs(prev.x - x) < 1 && Math.abs(prev.y - y) < 1 ? prev : { text: tipText, x, y }));
+    const right = !!container?.classList.contains("activity-rail");
+    const above = !right && (!!container?.classList.contains("statusbar") || !!container?.classList.contains("start-action-wrap") || rect.bottom + 72 > window.innerHeight);
+    const x = right ? rect.right + 8 : Math.max(76, Math.min(window.innerWidth - 76, rect.left + rect.width / 2));
+    const y = right ? rect.top + rect.height / 2 : (above ? rect.top - 6 : rect.bottom + 6);
+    setToolbarTip(prev => (prev && prev.text === tipText && prev.above === above && prev.right === right && Math.abs(prev.x - x) < 1 && Math.abs(prev.y - y) < 1 ? prev : { text: tipText, x, y, above, right }));
   }
   const [customFit, setCustomFit] = useState(false);
   const [comparisonVariants, setComparisonVariants] = useState<
@@ -649,10 +665,16 @@ export default function App() {
     catch { return false; }
   });
   const [connecting, setConnecting] = useState(false);
-  const [autoConnect, setAutoConnect] = useState(false),
+  const [autoConnect, setAutoConnect] = useState(true),
     [running, setRunning] = useState(false),
     [paused, setPaused] = useState(false),
     [progress, setProgress] = useState({ sent: 0, total: 0 });
+  const autoConnectRef = useRef(autoConnect);
+  autoConnectRef.current = autoConnect;
+  const connectedRef = useRef(connected);
+  connectedRef.current = connected;
+  const autoConnectedOnce = useRef(false);
+  const [calibrationOpen, setCalibrationOpen] = useState(false);
   const [feed, setFeed] = useState(initialSettings.writing.feed),
     [travelFeed, setTravelFeed] = useState(initialSettings.writing.travel_feed),
     [zFeed, setZFeed] = useState(initialSettings.writing.z_feed),
@@ -732,7 +754,6 @@ export default function App() {
   const [jobLocked, setJobLocked] = useState(false);
   const jobLockRef = useRef(false);
   const submissionEpoch = useRef(0);
-  const [jobTiming, setJobTiming] = useState(emptyJobTiming);
   function lockJob(locked: boolean) {
     jobLockRef.current = locked;
     setJobLocked(locked);
@@ -760,7 +781,6 @@ export default function App() {
   const [showMachineReference, setShowMachineReference] = useState(true);
   const [showGuideNumbers, setShowGuideNumbers] = useState(true);
   const [zoom, setZoom] = useState(1),
-    [rotation, setRotation] = useState(0),
     [scale, setScale] = useState(1),
     [showMargins, setShowMargins] = useState(true);
   const [modal, setModal] = useState<
@@ -891,7 +911,6 @@ export default function App() {
   }
   function stopJob() {
     submissionEpoch.current++;
-    setJobTiming((state) => cancelJobTiming(state, Date.now()));
     void command({ type: "stop" });
   }
   async function recoverConnection() {
@@ -944,13 +963,12 @@ export default function App() {
   const originalPreparedDoc = useMemo(() => {
     if (!document) return null;
     if (!document.strokes.length) return document;
-    const a = (rotation * Math.PI) / 180;
     let minx = Infinity,
       miny = Infinity;
     const strokes = document.strokes.map((s) =>
       s.map((p) => {
-        const x = (p.x * Math.cos(a) - p.y * Math.sin(a)) * scale,
-          y = (p.x * Math.sin(a) + p.y * Math.cos(a)) * scale;
+        const x = p.x * scale,
+          y = p.y * scale;
         minx = Math.min(minx, x);
         miny = Math.min(miny, y);
         return { x, y };
@@ -969,7 +987,6 @@ export default function App() {
     };
   }, [
     document,
-    rotation,
     scale,
     template.margin_mm,
     template.width_mm,
@@ -1049,7 +1066,6 @@ export default function App() {
     next = cleanBatchData(next);
     setSourceDocument(next);
     setEditedDocument(next);
-    setRotation(0);
     setScale(1);
   }
   const editor = useCanvasEditing({
@@ -1188,6 +1204,7 @@ export default function App() {
       bounds.y + bounds.height > template.height_mm + 0.001);
   const fitArea = writableArea(template.width_mm, template.height_mm, 0);
   const exceeds = pageExceeds;
+  const noPendingInk = !pendingDoc?.strokes.some((s) => s.length > 1);
   const runReason = machineBusy
     ? "设备正在作业或走位，编辑已锁定"
     : batchReview.has(reviewKey)
@@ -1204,10 +1221,47 @@ export default function App() {
           ? "等待控制器反馈当前笔尖位置"
           : inkFontOpen
                   ? "请先关闭字形提取，返回编辑作品"
-                  : !pendingDoc?.strokes.some((s) => s.length > 1)
-                    ? preparedDoc?.strokes.some((s) => s.length > 1) ? "当前批次没有待写内容；在线路中选择其他批次，或明确重置书写标记" : "请先导入或生成书写路径"
+                  : noPendingInk
+                    ? "当前没有待书写内容"
                     : "";
   const canRun = !runReason && !busy && !machineBusy && !registrationLocked && !paperWizard;
+  const needsPaperCalibration =
+    !!connected && !running && !automaticOrigin && !machineOriginReady;
+  const calibrationActive =
+    calibrationOpen || registrationLocked || (!!paperWizard && paperStage === 3);
+  function openCalibrationConsole() {
+    setRightOpen(true);
+    setRightTab("machine");
+    setCalibrationOpen(true);
+    ensureShowCalibrationPointsRef.current();
+  }
+  function fitDocumentIfExceeds(raw: Document): { doc: Document; fitted: boolean } {
+    const box = boundsOf(raw);
+    if (!box) return { doc: raw, fitted: false };
+    if (
+      box.width <= template.width_mm + 0.001 &&
+      box.height <= template.height_mm + 0.001
+    ) {
+      return { doc: raw, fitted: false };
+    }
+    const area = writableArea(template.width_mm, template.height_mm, 0);
+    if (!area) return { doc: raw, fitted: false };
+    const ratio =
+      Math.min(area.width / (box.width || 1), area.height / (box.height || 1)) *
+      0.99;
+    const ids = raw.strokes.map((_, i) => i);
+    let fittedDoc = resizePaths(raw, ids, box.width * ratio, box.height * ratio);
+    const bbox = boundsOf(fittedDoc);
+    if (bbox) {
+      fittedDoc = movePaths(
+        fittedDoc,
+        ids,
+        area.x + Math.max(0, (area.width - bbox.width) / 2) - bbox.x,
+        area.y + Math.max(0, (area.height - bbox.height) / 2) - bbox.y,
+      );
+    }
+    return { doc: fittedDoc, fitted: true };
+  }
   function fitToPage() {
     if (
       !document ||
@@ -1248,35 +1302,6 @@ export default function App() {
   async function optimizeRoute() {
     if (editingBlocked()) return;
     route.recompute();
-  }
-  function changeRotation(value: number) {
-    if (machineBusy || busy || inkFontOpen) return;
-    if (editedDocument) {
-      editor.commitAll(
-        rotatePaths(
-          editedDocument,
-          editedDocument.strokes.map((_, i) => i),
-          value - rotation,
-        ),
-      );
-      setRotation(value);
-    } else setRotation(value);
-  }
-  function changeScale(value: number) {
-    if (machineBusy || busy || inkFontOpen) return;
-    if (editedDocument) {
-      const b = boundsOf(editedDocument);
-      if (!b) return;
-      editor.commitAll(
-        resizePaths(
-          editedDocument,
-          editedDocument.strokes.map((_, i) => i),
-          (b.width * value) / scale,
-          (b.height * value) / scale,
-        ),
-      );
-      setScale(value);
-    } else setScale(value);
   }
   function job(snapshot: Pick<RouteSnapshot, "document">) {
     return {
@@ -1365,18 +1390,20 @@ export default function App() {
       try {
         const events = await call<Event[]>("poll_device");
         if (!mounted.current) return;
+        let scannedPorts: Port[] | null = null;
+        let sawConnected = false;
         for (const e of events) {
-          const eventEpoch = submissionEpoch.current, receivedAt = Date.now();
-          setJobTiming((state) => updateJobTiming(state, e, receivedAt, eventEpoch));
           switch (e.type) {
             case "origin_mode":
               setAutomaticOrigin(e.automatic !== false && paperAngleRef.current === 0);
               break;
             case "ports":
-              setPorts(e.ports || []);
-              setPort((p) => p || e.ports?.[0]?.name || "");
+              scannedPorts = e.ports || [];
+              setPorts(scannedPorts);
+              setPort((p) => p || scannedPorts?.[0]?.name || "");
               break;
             case "connected":
+              sawConnected = true;
               setRegistration(preservedRegistrationRef.current || identityRegistration); setRegistrationLocked(false); setSessionVersion(v => v + 1);
               setMachineOriginReady(false);
               setConfirmedOrigin(null);
@@ -1520,6 +1547,20 @@ export default function App() {
               break;
           }
         }
+        if (
+          scannedPorts &&
+          autoConnectRef.current &&
+          !autoConnectedOnce.current &&
+          !connectedRef.current &&
+          !connectionAttempt.current &&
+          !sawConnected
+        ) {
+          const preferred = scannedPorts.filter((item) => item.preferred);
+          if (preferred.length === 1) {
+            autoConnectedOnce.current = true;
+            void command({ type: "auto_connect" });
+          }
+        }
       } catch (e) {
         setError(true);
         setMessage(String(e));
@@ -1652,7 +1693,7 @@ export default function App() {
       if (rule && ruleScope === "selection" && (!selection || textSelection?.text !== text)) throw new Error("文字选区已失效，请重新框选输入文字；未插入文字");
       if (rule || customTextLayout) {
         const { document: d, groups } = await composeText(rule, selection || null);
-        setDocument(d, fontMode, textPlacement === "lines" || customTextLayout, groups);  setScale(1); setRotation(0);
+        setDocument(d, fontMode, textPlacement === "lines" || customTextLayout, groups);  setScale(1);
         if (fontMode === "legacy") setAllowReverse(false);
         notify(rule ? `已应用规则“${rule.name}” · 随机结果已冻结` : `已按段落设置生成文字 · ${d.strokes.length} 条路径`); return;
       }
@@ -1666,7 +1707,7 @@ export default function App() {
           legacy_baseline: legacyBaseline, legacy_percent: legacyPercent, legacy_seed: legacySeed,
           centerline, options, width_mm: template.width_mm, height_mm: template.height_mm,
         });
-        setDocument(composed.document, fontMode, true, composed.groups);  setScale(1); setRotation(0);
+        setDocument(composed.document, fontMode, true, composed.groups);  setScale(1);
         notify(real ? `已沿背景横线生成文字 · ${composed.document.strokes.length} 条路径` : `已按版面均分行距预排文字 · ${composed.document.strokes.length} 条路径；导入纸张背景后再生成一次即可贴合真实横线`);
         return;
       }
@@ -1702,7 +1743,6 @@ export default function App() {
         setAllowReverse(false);
 
         setScale(1);
-        setRotation(0);
         notify(
           `已按原版笔顺生成 · ${result.document.strokes.length} 条路径 · 选字方案已冻结`,
         );
@@ -1731,7 +1771,6 @@ export default function App() {
       setDocument(d, fontMode, false, groups);
 
       setScale(1);
-      setRotation(0);
       notify(`已生成文字路径 · ${d.strokes.length} 条路径`);
     });
   }
@@ -1820,18 +1859,19 @@ export default function App() {
         path,
         options: { ...options, page },
       });
-      setDocument(
-        /\.pdf$/i.test(path)
-          ? {
-              ...d,
-              name: `${d.name} · 第 ${page} 页 · 阈值 ${options.threshold}${options.conservative ? " · 保守拟合" : ""}`,
-            }
-          : d,
-      );
+      const named = /\.pdf$/i.test(path)
+        ? {
+            ...d,
+            name: `${d.name} · 第 ${page} 页 · 阈值 ${options.threshold}${options.conservative ? " · 保守拟合" : ""}`,
+          }
+        : d;
+      const { doc: readyDoc, fitted } = fitDocumentIfExceeds(named);
+      setDocument(readyDoc, "file", fitted);
       setAllowReverse(!preparedDoc?.materials?.some((m) => m.kind === "legacy"));
       setScale(1);
-      setRotation(0);
-      notify(`已转换 ${fileName(path)} · ${d.strokes.length} 条路径`);
+      notify(
+        `已转换 ${fileName(path)} · ${d.strokes.length} 条路径${fitted ? "（已自动适配画布）" : ""}`,
+      );
     });
   }
   const [clipboardFiles, setClipboardFiles] = useState<ClipboardFile[]>([]);
@@ -2014,6 +2054,7 @@ export default function App() {
       if (!paperWizard) { setLayouts(updated.layouts); setPageLayoutIds(updated.pages.map(p => p.layout_id!)); }
       if (registrationSetup) setProjectCalibration({ ...registrationSetup, origin: confirmedOrigin, registration: scaledRegistration(...scales), profiles: [] });
       if (paperWizard) setPaperCalibrated(true);
+      setCalibrationOpen(false);
       const [a, b, c, d] = registrationMatrix(registration);
       notify(Math.abs(a * b + c * d) > scales[0] * scales[1] * 1e-6 ? "已保存横纵比例与本次旋转；三点结果含斜切，请核对纸面贴合效果" : "已保存当前页比例；本次旋转仅在当前连接中有效");
       requestAnimationFrame(fitPaper);
@@ -2043,7 +2084,7 @@ export default function App() {
     setSelectedBatch(batchesOf(next).find(b => batchStatus(next, b.id, writtenIds) === "待书写")?.id || batchesOf(next)[0].id);
     setCanvasPage(index); setSourceDocument(next); setEditedDocument(next);
     setTemplate(layoutTemplate(layout)); setSelectedTemplateId("");
-    setRotation(0); setScale(1);  setRouteInspection(null); restoreTextSettings(next);
+    setScale(1);  setRouteInspection(null); restoreTextSettings(next);
   }
   async function switchCanvasPage(index: number) {
     if (editingBlocked() || busy || index === canvasPage || index < 0 || index >= canvasPageCount) return;
@@ -2089,7 +2130,7 @@ export default function App() {
     if (!await command({ type: "forget_calibration" })) return false;
     setPaperCalibrationStarted(true);
     setPaperCalibrated(false); setConfirmedOrigin(null); setRegistration(identityRegistration); setAutomaticOrigin(false);
-    setSessionVersion(v => v + 1); setLeftOpen(true); setLeftTab("board");
+    setSessionVersion(v => v + 1); setRightOpen(true); setRightTab("machine"); setCalibrationOpen(true);
     return !!pending && paperWizardRef.current === pending;
   }
   function applyPaperBackground(value: BackgroundPage) {
@@ -2146,7 +2187,6 @@ export default function App() {
     setActiveJobDocument(preparedDoc);
     setActiveRoute(null);
     const epoch = ++submissionEpoch.current;
-    setJobTiming(beginJobTiming(epoch));
     lockJob(true);
     setPaused(false);
     setProgress({ sent: 0, total: 0 });
@@ -2159,13 +2199,11 @@ export default function App() {
       if (!submitted && submissionEpoch.current === epoch) {
         submittedBatch.current = null;
         lockJob(false);
-        setJobTiming((state) => cancelJobTiming(state, Date.now()));
       }
     } catch (error) {
       if (submissionEpoch.current === epoch) {
         submittedBatch.current = null;
         lockJob(false);
-        setJobTiming((state) => cancelJobTiming(state, Date.now()));
         setActiveRoute(null);
         notify(`走线规划失败，未启动任务：${String(error)}`, true);
       }
@@ -2231,12 +2269,13 @@ export default function App() {
     setRegistration(identityRegistration); setAutomaticOrigin(true); setRegistrationSetup(null);
     setRestoreSetup({ version: Date.now(), value: { points: [[210, 0], [15, 282]], show_points: true, selected_profile: "" } });
     setRegistrationLocked(false); setRegistrationPointEdit(null);
-    setProjectRevision(v => v + 1); setRotation(0); setScale(1); setSource(""); setPageCount(null);
+    setCalibrationOpen(false);
+    setProjectRevision(v => v + 1); setScale(1); setSource(""); setPageCount(null);
       setClipboardFiles([]);
     setPaperWizard(null); setPaperPreview(null); setPaperCalibrated(false); setPaperCalibrationStarted(false);
     setText(""); setTextPlacement("free"); setLineStart(0); setLineOffset(0.5);
     setSelectedBatch("default"); setBatchReview(new Set()); submittedBatch.current = null;
-    setWrittenIds(new Set()); setProgress({ sent: 0, total: 0 }); setJobTiming(emptyJobTiming);
+    setWrittenIds(new Set()); setProgress({ sent: 0, total: 0 });
     setActiveRoute(null); setRouteInspection(null); setRouteComparison(null); setRouteComparisonError("");
     notify("已新建空白工程");
   }
@@ -2285,12 +2324,13 @@ export default function App() {
       setRegistrationLocked(false); setRegistrationPointEdit(null);
       setRestoreSetup({ version: Date.now(), value: { points: calibration.points, show_points: calibration.show_points, selected_profile: candidate ? candidate.id : calibration.selected_profile } });
       setProjectRevision(v => v + 1); setProjectPath(selected);
-      setRotation(0); setScale(1); setSource(""); setPageCount(null);   setClipboardFiles([]);
+      setScale(1); setSource(""); setPageCount(null);   setClipboardFiles([]);
       setWrittenIds(new Set(value.pages.flatMap(p => p.document.writtenStrokeIds || [])));
       setBatchReview(new Set(value.pages.flatMap((p, i) => (p.document.reviewBatchIds || []).map(id => `${i}:${id}`))));
       setSelectedBatch(batchesOf(next)[0].id); submittedBatch.current = null;
-      setProgress({ sent: 0, total: 0 }); setJobTiming(emptyJobTiming); setActiveRoute(null); setRouteInspection(null); setRouteComparison(null); setRouteComparisonError("");
-      setLeftOpen(true); setLeftTab("board");
+      setProgress({ sent: 0, total: 0 }); setActiveRoute(null); setRouteInspection(null); setRouteComparison(null); setRouteComparisonError("");
+      setCalibrationOpen(false);
+      setRightOpen(true); setRightTab("machine");
       notify(`已打开工程 ${fileName(selected)}；请用两点校准当前旋转，缩放比例沿用保存值`);
     } finally { setBusy(""); }
   }
@@ -2342,6 +2382,43 @@ export default function App() {
   }
 
   const pathCount = document?.strokes.length || 0;
+  const ensureShowCalibrationPointsRef = useRef<() => void>(() => {});
+  const regController = useRegistrationController({
+    scene,
+    secondPointVersion,
+    onPositioningStarted: () => { setRightOpen(true); setRightTab("machine"); },
+    onComplete: () => void completeCalibration(),
+    onCancel: () => setCalibrationOpen(false),
+    restoreSetup,
+    onSetupChange: setRegistrationSetup,
+    travelFeed,
+    pointEdit: registrationPointEdit,
+    editLocked: machineBusy || !!busy || inkFontOpen,
+    onPointsChange: setRegistrationPoints,
+    errorVersion: registrationErrorVersion,
+    width: template.width_mm,
+    height: template.height_mm,
+    origin: confirmedOrigin,
+    registration: paperWizard || confirmedOrigin ? registration : scaledRegistration(currentLayout.scale_x ?? 1, currentLayout.scale_y ?? 1),
+    ready: canJog && !busy,
+    positioning,
+    calibrationVersion,
+    sessionVersion,
+    preserveScale: !paperWizard && currentLayout.scale_x !== undefined,
+    onLock: setRegistrationLocked,
+    onCommand: async request => {
+      if (!canJog || busy) return false;
+      if (request.type !== "cancel_registration") setPositioning(true);
+      const ok = await command(request);
+      if (!ok) setPositioning(false);
+      return ok;
+    },
+  });
+  ensureShowCalibrationPointsRef.current = () => regController.setShowPoints(true);
+  useEffect(() => {
+    if (calibrationActive) regController.setShowPoints(true);
+  }, [calibrationActive]);
+  const isPaperCalibrated = !!connected && !!confirmedOrigin && !registrationLocked && !projectNeedsAlignment;
   const paperWidth = template.width_mm * Math.max(0.2, paperFit) * zoom,
     paperHeight = template.height_mm * Math.max(0.2, paperFit) * zoom;
   const viewSize = referenceViewSize(paperWidth, paperHeight, displayRotation);
@@ -2349,7 +2426,30 @@ export default function App() {
     <DocumentEditLock.Provider value={!editPolicy.canEditDocument}>
     <div className="studio">
           <header className="topbar native-titlebar">
-            <span className="titlebar-brand" aria-label="OpenInk Studio"><BrandNibIcon /></span>
+            <div className="titlebar-brand-wrap" ref={aboutRef}>
+              <button
+                type="button"
+                className={`titlebar-brand${aboutOpen ? " open" : ""}`}
+                aria-label="OpenInk Studio"
+                aria-expanded={aboutOpen}
+                title="关于 OpenInk Studio"
+                onClick={() => setAboutOpen(v => !v)}
+              >
+                <BrandNibIcon />
+              </button>
+              {aboutOpen && (
+                <div className="titlebar-about-popover" role="dialog" aria-label="软件版本信息">
+                  <div className="titlebar-about-head">
+                    <BrandNibIcon />
+                    <strong>OpenInk Studio</strong>
+                  </div>
+                  <div className="titlebar-about-row">
+                    <span>当前版本</span>
+                    <span className="titlebar-about-version">v{appVersion}</span>
+                  </div>
+                </div>
+              )}
+            </div>
             <nav className="application-menus" aria-label="应用菜单" onClick={event => {
               const button = (event.target as Element).closest("button");
               if (button && !button.disabled) event.currentTarget.querySelectorAll("details").forEach(menu => menu.open = false);
@@ -2389,17 +2489,23 @@ export default function App() {
               <span className="titlebar-project">{projectPath ? fileName(projectPath) : "未命名工程"}{files.dirty && <span className="titlebar-dirty" aria-label="未保存更改"> ●</span>}</span>
             </div>
             <div className="topbar-actions">
-              {!rightOpen && connected && <button className="button danger" onClick={stopJob}><Square size={13} />停止</button>}
               <button className="icon-button panel-toggle" aria-label="左侧素材与画板栏" aria-pressed={leftOpen} title={leftOpen ? "收起左侧栏" : "展开左侧栏"} onClick={() => setLeftOpen(!leftOpen)}><SidebarIcon side="left" open={leftOpen} /></button>
               <button className="icon-button panel-toggle" aria-label="规划与机器侧栏" aria-pressed={rightOpen} title={rightOpen ? "收起右侧栏" : "展开右侧栏"} onClick={() => setRightOpen(!rightOpen)}><SidebarIcon side="right" open={rightOpen} /></button>
             </div>
             <WindowControls desktop={desktop} onError={message => notify(message, true)} />
           </header>
       <fieldset className="recovery-lock" disabled={recovering}>
-        <nav className="activity-rail" aria-label="左侧面板">
-          <button title="素材" aria-label="素材" aria-pressed={leftOpen && leftTab === "materials"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "materials")); setLeftTab("materials"); }}><Type size={18} strokeWidth={1.6} /><span>素材</span></button>
-          <button title="画板" aria-label="画板" aria-pressed={leftOpen && leftTab === "board"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "board")); setLeftTab("board"); }}><Layers3 size={18} strokeWidth={1.6} /><span>画板</span></button>
-          <button className="activity-settings" title="设置" aria-label="设置" onClick={() => setModal("settings")}><Settings size={18} strokeWidth={1.6} /></button>
+        <nav
+          className="activity-rail"
+          aria-label="左侧面板"
+          onMouseMove={(e) => showToolbarTip(e.currentTarget, e.target, e.clientX, e.clientY)}
+          onMouseLeave={() => setToolbarTip(null)}
+          onFocusCapture={(e) => showToolbarTip(e.currentTarget, e.target)}
+          onBlurCapture={() => setToolbarTip(null)}
+        >
+          <button title="素材" aria-label="素材" data-tip="素材" aria-pressed={leftOpen && leftTab === "materials"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "materials")); setLeftTab("materials"); }}><Type size={18} strokeWidth={1.6} /></button>
+          <button title="画板" aria-label="画板" data-tip="画板" aria-pressed={leftOpen && leftTab === "board"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "board")); setLeftTab("board"); }}><Layers3 size={18} strokeWidth={1.6} /></button>
+          <button className="activity-settings" title="设置" aria-label="设置" data-tip="设置" onClick={() => setModal("settings")}><Settings size={18} strokeWidth={1.6} /></button>
         </nav>
         <div className="workspace">
 
@@ -2426,7 +2532,6 @@ export default function App() {
                       <Toggle checked={backgroundVisible} onChange={setBackgroundVisible} label="显示背景" />
                       {!!background.guide_lines?.length && <Toggle checked={background.guides_visible !== false} onChange={visible => setBackgroundPages(pages => pages.map((p, i) => i === canvasPage ? { ...p, guides_visible: visible } : p))} label="显示全部定位横线" />}
                       {!!background.guide_lines?.length && <Toggle checked={showGuideNumbers} onChange={setShowGuideNumbers} label="显示横线编号" />}
-                      {!!background.guide_lines?.length && <p className="field-note">拖动自动吸附横线，按住 Alt 临时关闭</p>}
                     </div>}
                   </Section>}
                   <fieldset className="panel-fieldset" disabled={!!paperWizard}><Section
@@ -2540,10 +2645,25 @@ export default function App() {
                       保存为新模板
                     </button>
                   </Section></fieldset>
-                <Section icon={<MousePointer2 size={16} />} title="纸面定位" collapsible defaultOpen={false}>
-                  <RegistrationPanel scene={scene} secondPointVersion={secondPointVersion} onPositioningStarted={() => { setRightOpen(true); setRightTab("machine"); }} onComplete={() => void completeCalibration()} restoreSetup={restoreSetup} onSetupChange={setRegistrationSetup} travelFeed={travelFeed} pointEdit={registrationPointEdit} editLocked={machineBusy || !!busy || inkFontOpen} onPointsChange={setRegistrationPoints} errorVersion={registrationErrorVersion} width={template.width_mm} height={template.height_mm} origin={confirmedOrigin} registration={paperWizard || confirmedOrigin ? registration : scaledRegistration(currentLayout.scale_x ?? 1, currentLayout.scale_y ?? 1)} ready={canJog && !busy} positioning={positioning} calibrationVersion={calibrationVersion} sessionVersion={sessionVersion} preserveScale={!paperWizard && currentLayout.scale_x !== undefined} onLock={setRegistrationLocked} onCommand={async request => { if (!canJog || busy) return false; if (request.type !== "cancel_registration") setPositioning(true); const ok = await command(request); if (!ok) setPositioning(false); return ok; }} />
-                  <button className="button full action-tile" onClick={() => { setRightOpen(true); setRightTab("machine"); }}><MousePointer2 size={15} /><span>点动微调笔尖</span><ChevronRight size={14} /></button>
-                  <p className="field-note">换纸、移动纸张或重连后需重新校准</p>
+                <Section
+                  icon={<Crosshair size={16} />}
+                  title="纸面校准"
+                  collapsible
+                  defaultOpen
+                  aside={
+                    <span className={`small-status ${isPaperCalibrated ? "online" : ""}`}>
+                      <i />
+                      {isPaperCalibrated ? "已校准" : automaticOrigin ? "自动原点" : "待校准"}
+                    </span>
+                  }
+                >
+                  <RegistrationSettingsPanel
+                    controller={regController}
+                    calibrated={isPaperCalibrated}
+                    automaticOrigin={automaticOrigin}
+                    connected={!!connected}
+                    onStartCalibration={openCalibrationConsole}
+                  />
                 </Section>
                 <Section icon={<Crosshair size={16} />} title="坐标与机器参考" collapsible defaultOpen={false}>
                   <Toggle checked={showMachineReference} onChange={setShowMachineReference} label="显示机器虚影" disabled={machineBusy || !!paperWizard} />
@@ -2639,7 +2759,7 @@ export default function App() {
                                   ))}
                                 </select>
                                 <button
-                                  className="icon-button bordered"
+                                  className="icon-button port-refresh-btn"
                                   title="刷新本地字库"
                                   onClick={() =>
                                     work("刷新字库", async () =>
@@ -3084,79 +3204,11 @@ export default function App() {
                   <span className="tool-divider" />
                   {activeEditor.toolbar}
                 </div>
-                <div className="transform-tools">
-                  <span className="tool-tip-group" data-tip="笔迹旋转角度：旋转实际书写方向">
-                    <RotateCw size={15} />
-                    <DraftNumberInput
-                      aria-label="笔迹旋转角度"
-                      type="number"
-                      value={rotation}
-                      disabled={machineBusy || !!busy || inkFontOpen}
-                      onChange={(e) =>
-                        changeRotation(Number(e.target.value) || 0)
-                      }
-                    />
-                    <span>°</span>
-                  </span>
-                  <span className="tool-divider" />
-                  <span className="tool-tip-group" data-tip="路径缩放倍数：等比放大或缩小笔迹">
-                    <ZoomIn size={15} />
-                    <DraftNumberInput
-                      aria-label="路径缩放"
-                      type="number"
-                      value={scale}
-                      disabled={machineBusy || !!busy || inkFontOpen}
-                      min={0.01}
-                      max={10}
-                      step={0.05}
-                      onChange={(e) =>
-                        changeScale(
-                          Math.min(
-                            10,
-                            Math.max(0.01, Number(e.target.value) || 0.01),
-                          ),
-                        )
-                      }
-                    />
-                    <span>×</span>
-                  </span>
-                </div>
-                <div className="canvas-tools">
-                  <button
-                    className="fit-button"
-                    disabled={
-                      !document || machineBusy || !!busy || inkFontOpen
-                    }
-                    onClick={fitToPage}
-                    data-tip="适配画布：按墨迹范围缩放至当前页内"
-                  >
-                    适配画布
-                  </button>
-                  <button
-                    className={
-                      showMargins ? "icon-button selected" : "icon-button"
-                    }
-                    aria-label="显示辅助线"
-                    data-tip="辅助线：显示或隐藏页边距与行线"
-                    onClick={() => setShowMargins(!showMargins)}
-                  >
-                    <Layers3 size={16} />
-                  </button>
-
-                  <button
-                    className="icon-button"
-                    aria-label="笔迹逆时针旋转 90°"
-                    data-tip="逆时针旋转 90°（改变实际书写方向）"
-                    disabled={machineBusy || !!busy || inkFontOpen}
-                    onClick={() => changeRotation(rotation - 90)}
-                  >
-                    <RotateCcw size={16} />
-                  </button>
-                </div>
+                {activeEditor.historyToolbar}
               </div>
               {toolbarTip && (
                 <div
-                  className="toolbar-tooltip"
+                  className={`toolbar-tooltip${toolbarTip.above ? " above" : ""}${toolbarTip.right ? " right" : ""}`}
                   role="tooltip"
                   style={{ left: toolbarTip.x, top: toolbarTip.y }}
                 >
@@ -3247,7 +3299,7 @@ export default function App() {
 
                       </g>
                       {activeEditor.handles}
-                      {!inkFontOpen && paperStage !== 2 && leftOpen && leftTab === "board" && registrationPoints && <RegistrationHandles previewHost={paperHost.current} points={registrationPoints} width={template.width_mm} height={template.height_mm} pixelsPerMm={paperWidth / template.width_mm} disabled={!editPolicy.canEditDocument} onCommit={(index, point) => setRegistrationPointEdit({ index, point })} onMessage={notify} />}
+                      {!inkFontOpen && paperStage !== 2 && registrationPoints && (calibrationActive || selectingAlignmentPoint || (rightOpen && rightTab === "machine") || (leftOpen && leftTab === "board")) && <RegistrationHandles previewHost={paperHost.current} points={registrationPoints} width={template.width_mm} height={template.height_mm} pixelsPerMm={paperWidth / template.width_mm} disabled={!editPolicy.canEditDocument} onCommit={(index, point) => setRegistrationPointEdit({ index, point })} onMessage={notify} />}
                     </svg>
                     {!document && (
                       <div className="paper-empty">
@@ -3265,48 +3317,26 @@ export default function App() {
                   </div>
                   </CanvasPointerOverlay>
                 </div>
-                <div
-                  className={`paper-caption ${exceeds ? "overflow-warning" : ""}`}
-                >
-                  {!!preparedDoc?.strokeIds?.some((id) => writtenIds.has(id)) && <span className="written-summary">已书写 {preparedDoc.strokeIds.filter((id) => writtenIds.has(id)).length} 笔 · 后续跳过</span>}
-                  <span>
-                    {document
-                      ? `墨迹 ${bounds.width.toFixed(1)} × ${bounds.height.toFixed(1)} mm`
-                      : "空白画布"}
-                  </span>
-                  <i />
-                  {exceeds
-                    ? "超出区域，请调整大小或适配画布"
-                    : `${template.width_mm} × ${template.height_mm} mm`}
-                </div>
-                {(document || confirmedOrigin) && (
+                {(document || confirmedOrigin) && coordinateMapping && (
                   <div className="coordinate-caption">
-                    {coordinateMapping ? (
-                      <>
-                        <span>
-                          <i className="coordinate-dot start" />
-                          路径起点（计划）
-                        </span>
-                        <span>
-                          <i className="coordinate-dot pen" />
-                          当前笔尖
-                        </span>
-                        {originOutside ? (
-                          <span className="origin-outside-note">
-                            定位点在纸面{originOutside} · 软件机器(
-                            {scene.point(coordinateMapping.origin).x.toFixed(2)},{" "}
-                            {scene.point(coordinateMapping.origin).y.toFixed(2)}) mm
-                          </span>
-                        ) : (
-                          <span>
-                            <i className="coordinate-dot origin" />
-                            定位点1
-                          </span>
-                        )}
-                      </>
+                    <span>
+                      <i className="coordinate-dot start" />
+                      路径起点（计划）
+                    </span>
+                    <span>
+                      <i className="coordinate-dot pen" />
+                      当前笔尖
+                    </span>
+                    {originOutside ? (
+                      <span className="origin-outside-note">
+                        定位点在纸面{originOutside} · 软件机器(
+                        {scene.point(coordinateMapping.origin).x.toFixed(2)},{" "}
+                        {scene.point(coordinateMapping.origin).y.toFixed(2)}) mm
+                      </span>
                     ) : (
-                      <span className="coordinate-unknown">
-                        {automaticOrigin ? "开始后显示任务原点与笔尖" : "等待原点与笔尖位置反馈"}
+                      <span>
+                        <i className="coordinate-dot origin" />
+                        定位点1
                       </span>
                     )}
                   </div>
@@ -3317,50 +3347,20 @@ export default function App() {
                     {busy}…
                   </div>
                 )}
-              </div>
-              <div className="canvas-bottom">
-                {activeEditor.historyToolbar}
-                <span className="tool-divider" />
-                <div className="view-rotation" role="group" aria-label="纸张摆放方向">
-                  <span>画布</span>
-                  <button className="icon-button" title="画布逆时针旋转 90°" aria-label="画布逆时针旋转 90°" disabled={machineBusy || !!busy || registrationLocked || !!paperWizard} onClick={() => void changePaperAngle(viewRotation - 90)}><RotateCcw size={15} /></button>
-                  <DraftNumberInput aria-label="画布旋转角度" title="纸张相对机器的摆放角度；修改后需重新对位" type="number" value={viewRotation} disabled={machineBusy || !!busy || registrationLocked || !!paperWizard} step={1} onChange={event => void changePaperAngle(Number(event.target.value))} />
-                  <span>°</span>
-                  <button className="icon-button" title="画布顺时针旋转 90°" aria-label="画布顺时针旋转 90°" disabled={machineBusy || !!busy || registrationLocked || !!paperWizard} onClick={() => void changePaperAngle(viewRotation + 90)}><RotateCw size={15} /></button>
-                  <button className="button small" disabled={viewRotation === 0 || machineBusy || !!busy || registrationLocked || !!paperWizard} onClick={() => void changePaperAngle(0)}>复位画布</button>
-                </div>
-                <div className="page-view-controls" role="group" aria-label="页面与视图">
-              <PageNavigation page={canvasPage} count={canvasPageCount} width={template.width_mm} height={template.height_mm} disabled={!editPolicy.canEditDocument || !!paperWizard} onPage={switchCanvasPage} onAdd={addPage} />
-                <div className="zoom-control">
-                  <button
-                    className="icon-button"
-                    title="适应画布"
-                    onClick={fitPaper}
-                  >
-                    <Maximize2 size={16} />
-                  </button>
-                  <button
-                    className="icon-button"
-                    title="缩小"
-                    onClick={() => setZoom((z) => Math.max(0.3, z - 0.1))}
-                  >
-                    <Minus size={15} />
-                  </button>
-                  <select className="zoom-value" aria-label="画布缩放比例" title="画布缩放比例（Ctrl＋滚轮）" value={Math.round(zoom * 100)} onChange={event => event.target.value === "fit" ? fitPaper() : setZoom(Number(event.target.value) / 100)}>
-                    <option value="fit">适应画布</option>
-                    {![30, 50, 75, 100, 125, 150, 200, 300, 400, 800].includes(Math.round(zoom * 100)) && <option value={Math.round(zoom * 100)}>{Math.round(zoom * 100)}%</option>}
-                    {[30, 50, 75, 100, 125, 150, 200, 300, 400, 800].map(percent => <option key={percent} value={percent}>{percent}%</option>)}
-                  </select>
-                  <button
-                    className="icon-button"
-                    title="放大"
-                    onClick={() => setZoom((z) => Math.min(8, z + 0.1))}
-                  >
-                    <Plus size={15} />
-                  </button>
-                </div>
-
-              </div>
+                {error && message && (
+                  <div className="status-message error canvas-toast" role="alert">
+                    <HelpCircle size={13} />
+                    <span>{message}</span>
+                    <button
+                      type="button"
+                      className="icon-button toast-dismiss"
+                      aria-label="关闭提示"
+                      onClick={() => { setError(false); setMessage(""); }}
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                )}
               </div>
             </section>
             <aside className="right-panel panel" hidden={!rightOpen}>
@@ -3410,10 +3410,10 @@ export default function App() {
                   defaultOpen
                   aside={
                     <span
-                      className={`small-status ${connected ? "online" : ""}`}
+                      className={`small-status connection-badge ${connected ? "online" : ""}`}
                     >
                       <i />
-                      {connected ? "已连接" : "离线"}
+                      {connected ? `${connected} 已连接` : "离线"}
                     </span>
                   }
                 >
@@ -3423,7 +3423,10 @@ export default function App() {
                       disabled={connecting}
                       onChange={(v) => {
                         setAutoConnect(v);
-                        if (v && !connected) command({ type: "auto_connect" });
+                        if (v) {
+                          autoConnectedOnce.current = true;
+                          if (!connected) command({ type: "auto_connect" });
+                        }
                       }}
                       label="自动识别连接"
                     />
@@ -3444,10 +3447,13 @@ export default function App() {
                       ))}
                     </select>
                     <button
-                      className="icon-button bordered"
+                      className="icon-button port-refresh-btn"
                       title="刷新串口"
                       disabled={machineBusy}
-                      onClick={() => command({ type: "scan" })}
+                      onClick={() => {
+                        if (autoConnect && !connected) autoConnectedOnce.current = false;
+                        command({ type: "scan" });
+                      }}
                     >
                       <RefreshCw size={15} />
                     </button>
@@ -3491,7 +3497,7 @@ export default function App() {
                   </div>
                 </Section>
                 <Section icon={<MousePointer2 size={16} />} title="手动控制" collapsible defaultOpen>
-                  <div className="speed-row">
+                  <div className="speed-row manual-speed-row">
                     <span>
                       <i className="speed-dot travel" />
                       移动速度
@@ -3701,22 +3707,19 @@ export default function App() {
               </div>
               <div className="task-fixed">
                 <Section
-                  icon={<Play size={17} />}
+                  icon={<Play size={16} />}
                   title="任务控制"
                   aside={
-                    <button
-                      className="text-button"
-                      onClick={() => {
-                        setRightOpen(true);
-                        setRightTab("writing");
-                        requestAnimationFrame(() => rightScroll.current?.scrollTo({
-                          top: rightScroll.current.scrollHeight,
-                          behavior: "smooth",
-                        }));
-                      }}
-                    >
-                      速率设置 <ChevronRight size={12} />
-                    </button>
+                    !running && !calibrationActive && !needsPaperCalibration ? (
+                      <button
+                        type="button"
+                        className="text-button"
+                        disabled={machineBusy || !!busy || inkFontOpen || !connected}
+                        onClick={openCalibrationConsole}
+                      >
+                        纸面校准
+                      </button>
+                    ) : undefined
                   }
                 >
                   <button className="text-button task-batch-summary" title="在线路中查看当前批次" onClick={() => {
@@ -3735,19 +3738,117 @@ export default function App() {
                     <span>预览 CNC / G-code</span>
                     <ChevronRight size={14} />
                   </button>
-                  <button
-                    className="button primary full start-button"
-                    disabled={!canRun}
-                    onClick={start}
-                  >
-                    <Play size={17} fill="currentColor" />
-                    开始书写
-                  </button>
-                  {runReason && !running && (
+                  {calibrationActive && (
+                    <div className="task-progress-block">
+                      <div className="task-progress-top">
+                        <span className="task-progress-label" role={regController.active ? "status" : undefined}>
+                          校准第 {regController.currentStep} / {regController.totalSteps} 步
+                        </span>
+                        {positioning ? (
+                          <button
+                            type="button"
+                            className="text-button task-cancel-muted"
+                            title="停止"
+                            disabled={!connected}
+                            onClick={stopJob}
+                          >
+                            取消
+                          </button>
+                        ) : regController.active ? (
+                          <button
+                            type="button"
+                            className="text-button task-cancel-muted"
+                            onClick={() => void regController.cancel()}
+                          >
+                            退出校准
+                          </button>
+                        ) : (
+                          !(paperWizard && paperStage === 3) && (
+                            <button
+                              type="button"
+                              className="text-button task-cancel-muted"
+                              onClick={() => setCalibrationOpen(false)}
+                            >
+                              取消
+                            </button>
+                          )
+                        )}
+                      </div>
+                      <progress
+                        className="task-progress-bar"
+                        value={regController.currentStep}
+                        max={regController.totalSteps}
+                      />
+                      {!regController.valid && (
+                        <p role="alert" className="field-note">
+                          {regController.threePoints
+                            ? "三点须在纸面内，间距至少 100 mm 且不共线。"
+                            : "两点须位于纸面内，间距至少 100 mm。"}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {running && (
+                    <div className="task-progress-block">
+                      <div className="task-progress-top">
+                        <span className="task-progress-label">
+                          {paused ? "已暂停" : "书写进度"}
+                          {progress.total > 0 && (
+                            <>
+                              {" "}
+                              <strong>{Math.round((progress.sent / progress.total) * 100)}%</strong>
+                              <small>
+                                （{progress.sent} / {progress.total}）
+                              </small>
+                            </>
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          className="text-button task-cancel-muted"
+                          title="停止"
+                          disabled={!connected}
+                          onClick={stopJob}
+                        >
+                          取消
+                        </button>
+                      </div>
+                      <progress
+                        className="task-progress-bar"
+                        value={progress.total > 0 ? progress.sent : 0}
+                        max={progress.total > 0 ? progress.total : 1}
+                      />
+                    </div>
+                  )}
+                  {!running && (positioning || jobLocked) && !calibrationActive && (
+                    <div className="task-progress-block">
+                      <div className="task-progress-top">
+                        <span className="task-progress-label">
+                          {positioning ? "正在移动…" : "正在准备任务…"}
+                        </span>
+                        <button
+                          type="button"
+                          className="text-button task-cancel-muted"
+                          title="停止"
+                          disabled={!connected}
+                          onClick={stopJob}
+                        >
+                          取消
+                        </button>
+                      </div>
+                      <progress className="task-progress-bar indeterminate" />
+                    </div>
+                  )}
+                  {runReason && !running && !needsPaperCalibration && !calibrationActive && !noPendingInk && (
                     <div className="run-readiness">
                       <span className="run-readiness-text"><i />{runReason}</span>
                       <span className="run-readiness-actions">
                         {!connected && <button onClick={() => { setRightOpen(true); setRightTab("machine"); }}>连接设备</button>}
+                        {batchReview.has(reviewKey) && (
+                          <button onClick={() => { setRightOpen(true); setRightTab("planning"); }}>
+                            去核对
+                          </button>
+                        )}
                         {canPen &&
                           positionKnown &&
                           Math.abs(status.position![2]) > 0.05 && (
@@ -3766,107 +3867,90 @@ export default function App() {
                       </span>
                     </div>
                   )}
-                  <div className="task-buttons">
-                    <button
-                      className="button"
-                      disabled={!running}
-                      onClick={() =>
-                        command({ type: paused ? "resume" : "pause" })
-                      }
-                    >
-                      {paused ? <Play size={14} /> : <Pause size={14} />}{" "}
-                      {paused ? "继续" : "暂停"}
-                    </button>
-                    <button
-                      className="button danger"
-                      disabled={!connected}
-                      onClick={stopJob}
-                    >
-                      <Square size={13} fill="currentColor" />
-                      停止
-                    </button>
-                  </div>
-                  {progress.total > 0 && (
-                    <div className="job-progress">
-                      <div>
-                        <span>指令确认进度</span>
-                        <strong>
-                          {Math.round((progress.sent / progress.total) * 100)}%
-                        </strong>
-                      </div>
-                      <progress value={progress.sent} max={progress.total} />
-                      <small>
-                        {progress.sent} / {progress.total} 条命令已确认
-                      </small>
-                    </div>
-                  )}
-                  <JobTiming state={jobTiming} />
-                  <div className="anchor-note">
-                    <MousePointer2 size={13} />
-                    <span>{automaticOrigin ? "开始先抬笔，从当前笔尖起写" : "按固定画布原点定位；点动只移动笔尖"}</span>
-                  </div>
                 </Section>
               </div>
-              <div className="position-card">
-                <div>
-                  <span
-                    className={`status-light ${connected ? "online" : ""}`}
-                  />
-                  <strong>{connected ? status.state : "等待设备连接"}</strong>
+              <div className="right-action">
+                {calibrationActive ? (
+                  <RegistrationPrimaryButton controller={regController} />
+                ) : running ? (
                   <button
-                    className="icon-button"
-                    title="通信日志"
-                    onClick={() => setModal("logs")}
+                    className={`button full start-button ${paused ? "primary" : "task-pause-btn"}`}
+                    onClick={() =>
+                      command({ type: paused ? "resume" : "pause" })
+                    }
                   >
-                    <Terminal size={14} />
+                    {paused ? <Play size={15} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
+                    {paused ? "继续书写" : "暂停书写"}
                   </button>
-                </div>
-                <div className="coordinates">
-                  {["X", "Y", "Z"].map((axis, i) => (
-                    <span key={axis}>
-                      <small>{axis}</small>
-                      <b>{status.position?.[i]?.toFixed(2) || "—"}</b>
-                    </span>
-                  ))}
-                  <small>mm</small>
-                </div>
+                ) : needsPaperCalibration ? (
+                  <button
+                    className="button primary full start-button"
+                    disabled={machineBusy || !!busy || inkFontOpen}
+                    onClick={openCalibrationConsole}
+                  >
+                    <Crosshair size={15} />
+                    开始校准
+                  </button>
+                ) : (
+                  <div
+                    className="start-action-wrap"
+                    data-tip={!canRun && runReason ? runReason : undefined}
+                    onMouseEnter={(e) => { if (!canRun && runReason) showToolbarTip(e.currentTarget, e.currentTarget); }}
+                    onMouseLeave={() => setToolbarTip(null)}
+                    onClick={(e) => { if (!canRun && runReason) showToolbarTip(e.currentTarget, e.currentTarget); }}
+                  >
+                    <button
+                      className="button primary full start-button"
+                      disabled={!canRun}
+                      onClick={start}
+                    >
+                      <Play size={15} fill="currentColor" />
+                      开始书写
+                    </button>
+                  </div>
+                )}
               </div>
             </aside>
           </main>
-          <footer className="statusbar">
-            <div className="statusbar-left">
-              <span className="status-version">v{appVersion}</span>
-              <span className="footer-divider" />
-              <div className={error ? "status-message error" : "status-message"}>
-                {busy ? (
-                  <LoaderCircle size={13} className="spin" />
-                ) : error ? (
-                  <HelpCircle size={13} />
-                ) : (
-                  <Check size={13} />
-                )}
-                <span>{busy ? `${busy}…` : message}</span>
-              </div>
+          <footer
+            className="statusbar"
+            onMouseMove={(e) => showToolbarTip(e.currentTarget, e.target, e.clientX, e.clientY)}
+            onMouseLeave={() => setToolbarTip(null)}
+            onFocusCapture={(e) => showToolbarTip(e.currentTarget, e.target)}
+            onBlurCapture={() => setToolbarTip(null)}
+          >
+            <div className="view-rotation" role="group" aria-label="纸张摆放方向">
+              <button className="icon-button" title="画布逆时针旋转 90°" aria-label="画布逆时针旋转 90°" data-tip="画布逆时针旋转 90°" disabled={machineBusy || !!busy || registrationLocked || !!paperWizard} onClick={() => void changePaperAngle(viewRotation - 90)}><RotateCcw size={14} /></button>
+              <DraftNumberInput aria-label="画布旋转角度" title="纸张相对机器的摆放角度；修改后需重新对位" data-tip="画布旋转角度 (°)" type="number" value={viewRotation} disabled={machineBusy || !!busy || registrationLocked || !!paperWizard} step={1} onChange={event => void changePaperAngle(Number(event.target.value))} />
+              <span className="view-rotation-deg">°</span>
+              <button className="icon-button" title="画布顺时针旋转 90°" aria-label="画布顺时针旋转 90°" data-tip="画布顺时针旋转 90°" disabled={machineBusy || !!busy || registrationLocked || !!paperWizard} onClick={() => void changePaperAngle(viewRotation + 90)}><RotateCw size={14} /></button>
             </div>
-            <div className="statusbar-right">
-              {!desktop && (
-                <>
-                  <span className="status-preview-note">浏览器预览</span>
-                  <span className="footer-divider" />
-                </>
-              )}
-              <span className="status-local">
-                <span className="privacy-dot" />
-                本地处理
-              </span>
-              <span className="footer-divider" />
+            <div className="statusbar-center">
+              <PageNavigation page={canvasPage} count={canvasPageCount} width={template.width_mm} height={template.height_mm} disabled={!editPolicy.canEditDocument || !!paperWizard} onPage={switchCanvasPage} onAdd={addPage} />
+            </div>
+            <div className="zoom-control" role="group" aria-label="视图缩放">
               <button
-                className={`connection-badge ${connected ? "online" : ""}`}
-                onClick={() => { setRightOpen(true); setRightTab("machine"); }}
-                title="打开设备连接与控制"
+                className="icon-button"
+                title="缩小"
+                aria-label="缩小"
+                data-tip="缩小视图 (Ctrl+-)"
+                onClick={() => setZoom((z) => Math.max(0.3, z - 0.1))}
               >
-                <i />
-                {connected ? `${connected} 已连接` : "设备未连接"}
+                <Minus size={14} />
+              </button>
+              <select className="zoom-value" aria-label="画布缩放比例" title="画布缩放比例（Ctrl＋滚轮）" data-tip="画布视图缩放 (Ctrl+滚轮)" value={Math.round(zoom * 100)} onChange={event => event.target.value === "fit" ? fitPaper() : setZoom(Number(event.target.value) / 100)}>
+                <option value="fit">适应画布</option>
+                {![30, 50, 75, 100, 125, 150, 200, 300, 400, 800].includes(Math.round(zoom * 100)) && <option value={Math.round(zoom * 100)}>{Math.round(zoom * 100)}%</option>}
+                {[30, 50, 75, 100, 125, 150, 200, 300, 400, 800].map(percent => <option key={percent} value={percent}>{percent}%</option>)}
+              </select>
+              <button
+                className="icon-button"
+                title="放大"
+                aria-label="放大"
+                data-tip="放大视图 (Ctrl++)"
+                onClick={() => setZoom((z) => Math.min(8, z + 0.1))}
+              >
+                <Plus size={14} />
               </button>
             </div>
           </footer>
@@ -4008,7 +4092,6 @@ export default function App() {
                                 setCustomFit(i === 3);
                                 setDocument(v.document);
                                 setScale(1);
-                                setRotation(0);
                                 setModal(null);
                                 notify(`已采用 ${v.label} 的实际走线路径`);
                               }}

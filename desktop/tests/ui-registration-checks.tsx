@@ -52,7 +52,8 @@ export async function registrationChecks() {
   const scaleField = [...document.querySelectorAll('.field')].find(f => f.querySelector('.field-label')?.textContent === '横向比例')!.querySelector('input')!;
   await act(async () => { scaleField.focus(); Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(scaleField, '98'); scaleField.dispatchEvent(new Event('input', { bubbles: true })); });
   await act(async () => scaleField.blur());
-  assert.equal(button('开始书写').disabled, true, 'Setting page scales before calibration cannot silently use unscaled automatic writing');
+  assert.equal([...document.querySelectorAll('button')].some(b=>b.textContent?.trim()==='开始书写'), false, 'Setting page scales before calibration cannot silently use unscaled automatic writing');
+  assert.equal(button('开始校准').disabled, false, 'Uncalibrated scaled page exposes unified calibration entry');
   await click('画布顺时针旋转 90°');
   const scene = machineScene(160,240,90);
   const first = scene.point({x:160,y:0});
@@ -62,6 +63,7 @@ export async function registrationChecks() {
   single.matrix.forEach((v:number,i:number)=>assert.ok(Math.abs(v-[1,0,0,.98][i])<1e-8));
   assert.equal(command('move_to').length,0,'Single-point alignment never requests XY travel');
   await poll({type:'origin_mode',automatic:false},{type:'calibration_changed',origin:single.origin},{type:'registration_changed',scale:single.scale,rotation_deg:single.rotation_deg,matrix:single.matrix},idle,{type:'positioning',active:false});
+  await click("重新校准");
   await click("已对齐第一点，确认并移向第二点");
   assert.equal(command('begin_registration').at(-1)!.args.command.canvas_x,first.x);
   assert.equal(command('begin_registration').at(-1)!.args.command.canvas_y,first.y);
@@ -70,7 +72,7 @@ export async function registrationChecks() {
   assert.deepEqual(command('begin_registration').at(-1)!.args.command.preserve_scale, [.98, 1]);
   assert.equal(command("begin_registration").length, 1);
   assert.equal(command("move_to").length, 0, "IPC acceptance alone cannot authorize second-point movement");
-  assert.equal(button("开始书写").disabled, true);
+  assert.equal([...document.querySelectorAll("button")].some(b => b.textContent?.trim() === "开始书写"), false);
   assert.equal(document.querySelector(".canvas-edit-layer.active"), null, "Alignment freezes canvas edits");
   await poll({ type: "positioning", active: true }, { type: "origin_mode", automatic: false }, { type: "calibration_changed", origin: [first.x,first.y] }, { type: "registration_changed", scale: 1, rotation_deg: 0 }, idle);
   assert.equal(command("move_to").length, 0, "Calibration event still waits for positioning completion");
@@ -83,7 +85,7 @@ export async function registrationChecks() {
   await poll(idle, { type: "positioning", active: false });
   await click("已对齐第二点，完成校准");
   assert.equal(command("finish_registration").length, 1);
-  assert.equal(button("开始书写").disabled, true);
+  assert.equal([...document.querySelectorAll("button")].some(b => b.textContent?.trim() === "开始书写"), false);
   await poll({ type: "calibration_changed", origin: [first.x,first.y] }, { type: "registration_changed", scale: 1.02, rotation_deg: 3 }, idle, { type: "positioning", active: false });
   assert.equal(document.querySelector('[aria-label="校准方案名称"]'), null);
   assert.equal(document.querySelector('[aria-label="已保存校准方案"]'), null);
@@ -113,6 +115,7 @@ export async function registrationChecks() {
   await poll({ type: "connected", port: "MOCK" }, idle);
   assert.equal(command("apply_registration").length, beforeRestart, "Loading saved profiles never applies stale coordinates");
   assert.equal(document.querySelector('[aria-label="已保存校准方案"]'), null);
+  await click("启动纸面校准");
   await click("已对齐第一点，确认并移向第二点");
   await poll({ type: "disconnected" });
   assert.equal(document.querySelector('input[aria-label="校准方案名称"]'), null);

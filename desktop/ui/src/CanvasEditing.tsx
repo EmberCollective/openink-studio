@@ -686,8 +686,8 @@ export function useCanvasEditing({
     );
   })();
   const historyToolbar = <div className="history-tools" role="group" aria-label="编辑历史">
-    <button className="icon-button" title="撤销 Ctrl+Z" disabled={!history.length || locked || extracting} onClick={undo}><Undo2 size={16} /><span>撤销</span></button>
-    <button className="icon-button" title="重做 Ctrl+Shift+Z" disabled={!future.length || locked || extracting} onClick={redo}><Redo2 size={16} /><span>重做</span></button>
+    <button className="icon-button canvas-tool" title="撤销 Ctrl+Z" aria-label="撤销 Ctrl+Z" data-tip="撤销 (Ctrl+Z)" disabled={!history.length || locked || extracting} onClick={undo}><Undo2 size={16} /></button>
+    <button className="icon-button canvas-tool" title="重做 Ctrl+Shift+Z" aria-label="重做 Ctrl+Shift+Z" data-tip="重做 (Ctrl+Shift+Z)" disabled={!future.length || locked || extracting} onClick={redo}><Redo2 size={16} /></button>
   </div>;
   const inspector =
     selection.length > 0 && box && document ? (

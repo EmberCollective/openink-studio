@@ -30,12 +30,11 @@ export function InkConfirm({ title, children, onCancel, onConfirm, confirmText =
 function PropsToggleIcon({ open }: { open: boolean }) {
   return (
     <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75" stroke="currentColor" strokeWidth="1.25" />
-      {open ? (
-        <path d="M10 2.75H12.5C13.4665 2.75 14.25 3.5335 14.25 4.5V11.5C14.25 12.4665 13.4665 13.25 12.5 13.25H10V2.75Z" fill="currentColor" />
-      ) : (
-        <line x1="10" y1="2.75" x2="10" y2="13.25" stroke="currentColor" strokeWidth="1.25" />
+      {open && (
+        <path d="M10.5 2.75H13C13.6904 2.75 14.25 3.3096 14.25 4V12C14.25 12.6904 13.6904 13.25 13 13.25H10.5V2.75Z" fill="currentColor" fillOpacity="0.16" />
       )}
+      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" stroke="currentColor" strokeWidth="1.05" />
+      <line x1="10.5" y1="2.75" x2="10.5" y2="13.25" stroke="currentColor" strokeWidth="1.05" />
     </svg>
   );
 }

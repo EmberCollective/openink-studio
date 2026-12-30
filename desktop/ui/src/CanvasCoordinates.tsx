@@ -64,6 +64,12 @@ export function CanvasCoordinates({
   }
   const mappedOrigin = mapped?.origin,
     outside = mappedOrigin ? outsideDirection(mappedOrigin, width, height) : "";
+  const mappedPen = mapped?.pen,
+    penOutside = mappedPen ? outsideDirection(mappedPen, width, height) : "";
+  const penNearOrigin =
+    !!mappedPen &&
+    !!mappedOrigin &&
+    Math.hypot(mappedPen.x - mappedOrigin.x, mappedPen.y - mappedOrigin.y) < 10 * unit;
   return (
     <g className="coordinate-overlay" pointerEvents="none">
       {first && marker("start", first, "#b45309", startLabel, -8)}
@@ -124,7 +130,76 @@ export function CanvasCoordinates({
           />
         </g>
       )}
-      {mapped?.pen && marker("pen", mapped.pen, "#2b579a", "当前笔尖", 15)}
+      {mappedPen && !penOutside && (
+        <g data-coordinate="pen" data-x={mappedPen.x} data-y={mappedPen.y}>
+          <circle
+            cx={mappedPen.x}
+            cy={mappedPen.y}
+            r={9.5 * unit}
+            fill="rgba(43, 87, 154, 0.16)"
+            stroke="#2b579a"
+            strokeWidth={1.2 * unit}
+          />
+          <circle
+            cx={mappedPen.x}
+            cy={mappedPen.y}
+            r={4.5 * unit}
+            fill="#2b579a"
+            stroke="#ffffff"
+            strokeWidth={1.5 * unit}
+          />
+          <text
+            x={mappedPen.x + (mappedPen.x > width * 0.7 ? -12 * unit : 12 * unit)}
+            y={mappedPen.y + (penNearOrigin ? 18 * unit : mappedPen.y < 14 * unit ? 16 * unit : 4 * unit)}
+            textAnchor={mappedPen.x > width * 0.7 ? "end" : "start"}
+            fontSize={font}
+            fontWeight="600"
+            fill="#2b579a"
+            stroke="white"
+            strokeWidth={2.8 * unit}
+            paintOrder="stroke"
+            strokeLinejoin="round"
+          >
+            当前笔尖
+          </text>
+        </g>
+      )}
+      {mappedPen && penOutside && (() => {
+        const cx = Math.max(8 * unit, Math.min(width - 8 * unit, mappedPen.x));
+        const cy = Math.max(8 * unit, Math.min(height - 8 * unit, mappedPen.y));
+        const angle = (Math.atan2(mappedPen.y - cy, mappedPen.x - cx) * 180) / Math.PI;
+        return (
+          <g
+            data-coordinate="pen"
+            data-outside="true"
+            data-x={mappedPen.x}
+            data-y={mappedPen.y}
+            transform={`translate(${cx},${cy})`}
+          >
+            <circle r={6.5 * unit} fill="rgba(43, 87, 154, 0.18)" stroke="#2b579a" strokeWidth={1.2 * unit} />
+            <path
+              d={`M${-3 * unit},${-3 * unit}L${4.5 * unit},0L${-3 * unit},${3 * unit}`}
+              fill="none"
+              stroke="#2b579a"
+              strokeWidth={1.6 * unit}
+              transform={`rotate(${angle})`}
+            />
+            <text
+              x={cx > width * 0.65 ? -10 * unit : 10 * unit}
+              y={cy < 18 * unit ? 14 * unit : -8 * unit}
+              textAnchor={cx > width * 0.65 ? "end" : "start"}
+              fontSize={font}
+              fontWeight="600"
+              fill="#2b579a"
+              stroke="white"
+              strokeWidth={2.8 * unit}
+              paintOrder="stroke"
+            >
+              当前笔尖（纸外）
+            </text>
+          </g>
+        );
+      })()}
     </g>
   );
 }
