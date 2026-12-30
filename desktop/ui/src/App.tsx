@@ -8,7 +8,6 @@ import { MachineReference } from "./MachineReference";
 import { FontRulesPanel } from "./FontRulesPanel";
 import { legacyFontRule, scalarSelection, validRuleLibrary, type FontRuleLibrary, type FontRule } from "./fontRules";
 import { useProjectFiles } from "./useProjectFiles";
-import { cleanStraySpaces } from "./textCleanup";
 import { readAppSettings, writeAppSettings } from "./appSettings";
 import { version as appVersion } from "../../package.json";
 import { WindowControls, dragWindow } from "./WindowControls";
@@ -1613,14 +1612,6 @@ export default function App() {
   function hasRealGuides() {
     return !!(background?.processed && background.guide_lines?.length);
   }
-  /** 去掉从 PDF / Word 复制时夹在句中的多余空格，保留英文词间空格与行首缩进。 */
-  function removeStraySpaces() {
-    const { text: next, removed } = cleanStraySpaces(text);
-    if (!removed) { notify("没有发现夹在句中的多余空格"); return; }
-    setText(next);
-    setTextSelection(null);
-    notify(`已去掉 ${removed} 处多余空格`);
-  }
   async function composeText(rule: FontRule | undefined, selection: [number, number] | null, seed = crypto.getRandomValues(new Uint32Array(1))[0], sample?: { font_mode: typeof fontMode; path: string; selections: FontSelection[]; text: string }) {
     const source = sample || { font_mode: fontMode, path: fontMode === "glyph" ? glyphFont : font, selections: legacySelection, text };
     if (!source.text.trim()) throw new Error("请输入文字内容后预览");
@@ -2576,17 +2567,6 @@ export default function App() {
                         导入文件
                       </button>
                     </div>
-                    {!!preparedDoc?.materials?.length && <div className="material-list" aria-label="画布素材">
-                      {preparedDoc.materials.map((material) => <div key={material.id} className="material-item">
-                        <span>{material.name}<small>{preparedDoc.strokeOwners?.filter((id) => id === material.id).length || 0} 条路径</small></span>
-                        <button className="icon-button" title={`删除素材 ${material.name}`} onClick={() => {
-                          const current = preparedDoc!;
-                          const remove = new Set(current.strokeOwners?.flatMap((owner, i) => owner === material.id ? [i] : []) || []);
-                          editor.commitAll({ ...current, materials: current.materials?.filter((m) => m.id !== material.id), strokes: current.strokes.filter((_, i) => !remove.has(i)), strokeIds: current.strokeIds?.filter((_, i) => !remove.has(i)), strokeOwners: current.strokeOwners?.filter((_, i) => !remove.has(i)), ...(current.strokeGroups ? { strokeGroups: current.strokeGroups.filter((_, i) => !remove.has(i)) } : {}) });
-                        }}><X size={14}/></button>
-                      </div>)}
-
-                    </div>}
                     {tab === "text" ? (
                       <>
                         <Field label="字体来源">
@@ -2758,14 +2738,8 @@ export default function App() {
                         )}
                         <div className="field">
                           <span className="field-label">
-                            <span>编辑内容 <small>{text.length} 字</small></span>
-                            <button
-                              type="button"
-                              className="button small field-action"
-                              disabled={!text.trim()}
-                              onClick={removeStraySpaces}
-                              title="去掉中文与中文、中文与数字、中文标点两侧夹着的空格（含全角空格）；英文单词之间的空格保留"
-                            >一键去空格</button>
+                            <span>编辑内容</span>
+                            <small>{text.length} 字</small>
                           </span>
                           <textarea
                             value={text}

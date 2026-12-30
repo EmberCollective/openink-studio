@@ -593,11 +593,6 @@ input::-webkit-inner-spin-button {
   font-size: 11px;
   color: var(--text-muted);
 }
-.field-label .field-action {
-  min-height: 22px;
-  padding: 2px 8px;
-  font-size: 11px;
-}
 .number-input {
   display: flex;
   align-items: center;
@@ -3242,10 +3237,6 @@ select,
   align-items: flex-start;
   gap: 6px;
 }
-.material-list { margin: 12px 0; padding: 10px; background: var(--bg-subtle); border-radius: 8px; }
-.material-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
-.material-item > span { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
-.material-item small { display: block; color: var(--text-secondary); margin-top: 3px; }
 .left-panel summary { cursor: pointer; padding: 16px 0; font-size: 12px; font-weight: 600; }
 
 /* The working canvas takes the space; both sidebars retain their mounted inputs. */
@@ -3817,6 +3808,9 @@ select.zoom-value {
   height: var(--control-h);
   min-height: var(--control-h);
   line-height: calc(var(--control-h) - 2px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 select::picker-icon {
   display: none;
@@ -4014,7 +4008,6 @@ textarea.text-input {
 .anchor-note,
 .upload-zone,
 .threshold-row,
-.material-list,
 .action-stack,
 .action-row,
 .batch-list,
@@ -4167,10 +4160,6 @@ textarea.text-input {
 }
 .threshold-row input {
   margin: 0;
-}
-.material-list {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-lg);
 }
 .advanced-trace {
   padding: var(--space-2) 0 0;
