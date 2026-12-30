@@ -126,32 +126,59 @@ jobs:
           key: openink-ppocrv5-server-0f8846b1-e0938540
 
       - name: Download and verify AutoTrace Windows x64
-        shell: pwsh
+        shell: python
         run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          New-Item -ItemType Directory -Force -Path .cache | Out-Null
-          $installer = ".cache/autotrace-$env:AUTOTRACE_VERSION-win64-setup.exe"
-          curl.exe --fail --silent --show-error --location --retry 3 --retry-delay 5 $env:AUTOTRACE_WIN64_URL -o $installer
-          $actual = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLowerInvariant()
-          if ($actual -ne $env:AUTOTRACE_WIN64_SHA256.ToLowerInvariant()) {
-            throw "AutoTrace SHA-256 mismatch: expected $env:AUTOTRACE_WIN64_SHA256, got $actual"
-          }
-          if (Test-Path .cache/autotrace-raw) { Remove-Item -Recurse -Force .cache/autotrace-raw }
-          $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue)?.Source
-          if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
-          & $sevenZip x $installer -o.cache/autotrace-raw -y | Out-Null
+          import hashlib, os, pathlib, shutil, subprocess, time, urllib.request
+
+          version = os.environ['AUTOTRACE_VERSION']
+          url = os.environ['AUTOTRACE_WIN64_URL']
+          expected = os.environ['AUTOTRACE_WIN64_SHA256'].lower()
+
+          cache = pathlib.Path('.cache')
+          cache.mkdir(parents=True, exist_ok=True)
+          installer = cache / f'autotrace-{version}-win64-setup.exe'
+
+          last_err = None
+          for attempt in range(1, 4):
+              try:
+                  req = urllib.request.Request(url, headers={'User-Agent': 'openink-studio-release'})
+                  with urllib.request.urlopen(req, timeout=60) as resp:
+                      installer.write_bytes(resp.read())
+                  last_err = None
+                  break
+              except Exception as exc:
+                  last_err = exc
+                  if attempt < 3:
+                      time.sleep(5 * attempt)
+          if last_err is not None:
+              raise last_err
+
+          actual = hashlib.sha256(installer.read_bytes()).hexdigest().lower()
+          assert actual == expected, f'AutoTrace SHA-256 mismatch: expected {expected}, got {actual}'
+
+          raw_dir = cache / 'autotrace-raw'
+          if raw_dir.exists():
+              shutil.rmtree(raw_dir)
+          seven_zip = shutil.which('7z') or r'C:\Program Files\7-Zip\7z.exe'
+          assert pathlib.Path(seven_zip).is_file(), f'7z not found: {seven_zip}'
+          subprocess.run([seven_zip, 'x', str(installer), f'-o{raw_dir}', '-y'], check=True)
 
       - name: Stage public Windows runtime and OCR models
-        shell: pwsh
+        shell: python
         run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          python tools/package_desktop_runtime.py stage `
-            --autotrace .cache/autotrace-raw `
-            --stage .cache/runtime-public `
-            --ocr-models .cache/ocr-models `
-            --download-models
+          import subprocess, sys
+          subprocess.run(
+              [
+                  sys.executable,
+                  'tools/package_desktop_runtime.py',
+                  'stage',
+                  '--autotrace', '.cache/autotrace-raw',
+                  '--stage', '.cache/runtime-public',
+                  '--ocr-models', '.cache/ocr-models',
+                  '--download-models',
+              ],
+              check=True,
+          )
 
       - name: Install desktop npm dependencies
         shell: pwsh
@@ -168,15 +195,19 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           npm.cmd --prefix desktop/ui run build
           git diff --exit-code
-          $tests = Get-ChildItem desktop/ui/src/*.test.mjs | Sort-Object Name | ForEach-Object FullName
-          node --test @tests
+          $tests = @(Get-ChildItem desktop/ui/src/*.test.mjs | Sort-Object Name | ForEach-Object { $_.FullName })
+          node --test $tests
 
       - name: Run Python unit tests with staged runtime
-        shell: pwsh
+        shell: python
         run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          .cache/runtime-public/python/python.exe -c "import sys, unittest; sys.path.insert(0, '.'); res = unittest.main(module=None, argv=['unittest', 'discover', '-s', 'tests', '-v'], exit=False); sys.exit(0 if res.result.wasSuccessful() else 1)"
+          import subprocess
+          code = (
+              "import sys, unittest; sys.path.insert(0, '.'); "
+              "res = unittest.main(module=None, argv=['unittest', 'discover', '-s', 'tests', '-v'], exit=False); "
+              "sys.exit(0 if res.result.wasSuccessful() else 1)"
+          )
+          subprocess.run(['.cache/runtime-public/python/python.exe', '-c', code], check=True)
 
       - name: Run Rust unit tests
         shell: pwsh
@@ -218,16 +249,22 @@ jobs:
           print(f'Built {asset_name} ({target.stat().st_size} bytes) sha256={sha_hex}')
 
       - name: Extract and verify built installer payload
-        shell: pwsh
+        shell: python
         run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          $asset = "dist/OpenInk-Studio-$env:RELEASE_TAG-Windows-x64-public-setup.exe"
-          if (Test-Path .cache/verify-install) { Remove-Item -Recurse -Force .cache/verify-install }
-          $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue)?.Source
-          if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
-          & $sevenZip x $asset -o.cache/verify-install -y | Out-Null
-          python tools/package_desktop_runtime.py verify-installer --install-dir .cache/verify-install
+          import os, pathlib, shutil, subprocess, sys
+
+          tag = os.environ['RELEASE_TAG']
+          asset = pathlib.Path('dist') / f'OpenInk-Studio-{tag}-Windows-x64-public-setup.exe'
+          verify_dir = pathlib.Path('.cache/verify-install')
+          if verify_dir.exists():
+              shutil.rmtree(verify_dir)
+          seven_zip = shutil.which('7z') or r'C:\Program Files\7-Zip\7z.exe'
+          assert pathlib.Path(seven_zip).is_file(), f'7z not found: {seven_zip}'
+          subprocess.run([seven_zip, 'x', str(asset), f'-o{verify_dir}', '-y'], check=True)
+          subprocess.run(
+              [sys.executable, 'tools/package_desktop_runtime.py', 'verify-installer', '--install-dir', str(verify_dir)],
+              check=True,
+          )
 
       - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
