@@ -68,7 +68,7 @@ export async function batchChecks() {
     await click("属性");
     assert.deepEqual(colors(), planningColors, "Properties retains batch colors while assigning content");
     await click("设备控制");
-    assert.deepEqual(colors(), ["#6f55df", "#6f55df", "#6f55df"]);
+    assert.deepEqual(colors(), ["#2563eb", "#2563eb", "#2563eb"]);
     await act(async () => document.querySelector<HTMLButtonElement>(".task-batch-summary")!.click());
     assert.ok(document.querySelector('.batch-item[aria-pressed="true"]'), "Task summary opens current batch in planning");
     assert.deepEqual(colors(), planningColors);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { registrationMatrix, validRegistrationPoints, type Registration } from "./coordinateGeometry";
 import { DraftNumberInput } from "./DraftNumberInput";
 import Toggle from "./Toggle";
@@ -127,16 +128,16 @@ export function RegistrationPanel({ width, height, travelFeed, origin, registrat
     if (ticket === epoch.current && !ok) setStage("second");
   }
   return <div className="calibration-controls registration-panel">
-    <strong>纸面校准</strong>
     <label className="paper-field">校准方式<select className="text-input" aria-label="校准方式" value={threePoints ? "three" : "two"} disabled={active || editLocked} onChange={e => { setThreePoints(e.target.value === "three"); setStage("idle"); }}><option value="two">{preserveScale ? "两点 · 保留比例，校正旋转" : "两点 · 等比缩放与旋转"}</option><option value="three">三点 · 横纵独立缩放与旋转</option></select></label>
     <Toggle label="显示校准点" checked={showPoints} onChange={setShowPoints} />
-    <p className="field-note">{threePoints ? "在画布上拖动定位点 1、2、3，选择分散的三个特征。依次对准并确认，修正横纵比例与旋转。" : "在画布上拖动定位点 1、2，分别对准底稿特征。对齐第一点后确认，再微调第二点。"}</p>
     <div className={`registration-distance ${valid ? "" : "invalid"}`}>两点间距 <strong>{Math.hypot(point2[0] - point1[0], point2[1] - point1[1]).toFixed(1)} mm</strong><span>至少 100 mm</span></div>
-    <details className="registration-coordinate-details">
-    <summary>定位点坐标 <span>精确输入</span></summary>
+    <details className="sub-fold registration-coordinate-details">
+    <summary><span>定位点坐标</span><span className="sub-fold-meta">精确输入<ChevronRight className="reg-chevron" size={13} /></span></summary>
+    <div className="sub-fold-body">
     <fieldset disabled={active || editLocked} className="calibration-grid">
       {points.map((point, index) => Object.values(scene.point({ x: point[0], y: point[1] })).map((value, axis) => <label key={`${index}-${axis}`}>第{index + 1}点 {axis === 0 ? "X" : "Y"}<DraftNumberInput className="text-input" aria-label={`第${index + 1}点${axis === 0 ? "X" : "Y"}`} type="number" step="0.1" value={Number(value.toFixed(4))} onChange={e => { pointsEdited.current = true; const machine = scene.point({ x: point[0], y: point[1] }); machine[axis === 0 ? "x" : "y"] = Number(e.target.value); const next = scene.inverse(machine); [setPoint1, setPoint2, setPoint3][index]([next.x, next.y]); setStage("idle"); }} /></label>))}
     </fieldset>
+    </div>
     </details>
     {!valid && <p role="alert" className="field-note">{threePoints ? "三点须在纸面内，第 2、3 点距第 1 点至少 100 mm，夹角须远离共线（正弦至少 0.15）。" : "两点须位于纸面内，间距至少 100 mm。"}</p>}
     <button className="button" disabled={!ready || !valid || active} onClick={first}>已对齐第一点，确认并移向第二点</button>

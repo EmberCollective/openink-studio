@@ -13,7 +13,7 @@ export function RouteComparison({ result, pending, error, stale, locked, onRefre
   const original = result?.variants.find((variant) => variant.id === "original");
   const candidate = result?.variants.find((variant) => variant.id === selected) || result?.variants.find((variant) => variant.id === result.recommended);
   return <div className="route-comparison">
-    <p className="modal-description">按当前描线、空移、Z 速率及下探深度估算完整作业时间，与当前实际使用方案比较。灰色为原线，紫色为候选，红色为额外连笔；不显示全页空移连线。</p>
+    <p className="modal-description">按当前描线、空移、Z 速率及下探深度估算完整作业时间，与当前实际使用方案比较。灰色为原线，蓝色为候选，红色为额外连笔；不显示全页空移连线。</p>
     <p className="field-note">完整用时为匀速估算，不含加减速和通信等待，不是实测时间。可自行选择通过字迹校验的方案。原始方案与当前轨迹仅作对照，轨迹选择由“优化轨迹”开关控制。</p>
     {result?.calibrated && <p className="field-note">路线按画布坐标优化；描线、空移及用时按校准后各段距离估算。连接阈值、额外连笔和删除重叠长度仍以画布毫米计。</p>}
     <p className="field-note">节省基准：{options.trajectoryEnabled ? "当前已开启的轨迹优化方案" : "当前使用的原笔顺方案"}。</p>
@@ -36,9 +36,9 @@ export function RouteComparison({ result, pending, error, stale, locked, onRefre
         </tr>)}</tbody>
       </table></div>
       {candidate && <div className="route-comparison-canvas"><svg viewBox={`0 0 ${candidate.document.width_mm} ${candidate.document.height_mm}`} aria-label="优化方案墨迹对照">
-        <g fill="none" stroke="#c4c4cb" strokeWidth=".7">{original?.document.strokes.map((stroke, index) => <polyline key={index} points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />)}</g>
-        <g fill="none" stroke="#7752b6" strokeWidth=".3">{candidate.document.strokes.map((stroke, index) => <polyline key={index} points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />)}</g>
-        <g aria-label="新增连笔" fill="none" stroke="#e22f46" strokeWidth=".8">{candidate.added_bridges.map((stroke, index) => <polyline key={index} points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />)}</g>
+        <g fill="none" stroke="#9ca3af" strokeWidth=".7">{original?.document.strokes.map((stroke, index) => <polyline key={index} points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />)}</g>
+        <g fill="none" stroke="#2563eb" strokeWidth=".3">{candidate.document.strokes.map((stroke, index) => <polyline key={index} points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />)}</g>
+        <g aria-label="新增连笔" fill="none" stroke="#dc2626" strokeWidth=".8">{candidate.added_bridges.map((stroke, index) => <polyline key={index} points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />)}</g>
       </svg></div>}
     </>}
   </div>;
