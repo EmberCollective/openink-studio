@@ -183,12 +183,7 @@ impl Default for WriteOptions {
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    let mut out = String::with_capacity(64);
-    for b in digest {
-        out.push_str(&format!("{b:02x}"));
-    }
-    out
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 pub fn fresh_uuid_v4() -> String {
@@ -1026,7 +1021,7 @@ fn resolve_bound_trajectory<'a>(
     digest: &str,
     source_ref: Option<&str>,
     members: &BTreeMap<String, MemberDigest>,
-    glyph_strokes: &'a HashMap<String, Vec<Vec<[f64; 2]>>>,
+    glyphs: &HashMap<&str, &'a CandidateV1>,
     extensions: &BTreeMap<String, Vec<u8>>,
     snapshot_cache: &'a mut HashMap<String, Vec<Vec<[f64; 2]>>>,
     allow_snapshot: bool,
@@ -1069,8 +1064,9 @@ fn resolve_bound_trajectory<'a>(
         if expected.sha256 != digest {
             return Err(format!("扩展条目 {cid} 的 trajectory_digest 与主轨迹摘要不匹配"));
         }
-        glyph_strokes
+        glyphs
             .get(cid)
+            .map(|glyph| &glyph.strokes)
             .ok_or_else(|| format!("缺少主轨迹：{cid}"))
     }
 }
@@ -1139,23 +1135,21 @@ struct ProvenanceExt {
 struct ProvenanceEntry {
     trajectory_digest: String,
     source_kind: String,
-    #[serde(default)]
-    #[allow(dead_code)]
-    generator_version: Option<String>,
-    #[serde(default)]
-    #[allow(dead_code)]
-    source_candidate_id: Option<String>,
+    // Validate optional string fields even though their original bytes are kept separately.
+    #[serde(rename = "generator_version")]
+    _generator_version: Option<String>,
+    #[serde(rename = "source_candidate_id")]
+    _source_candidate_id: Option<String>,
     #[serde(default)]
     letter_style: Option<String>,
-    #[serde(default)]
-    #[allow(dead_code)]
-    review_status: Option<String>,
+    #[serde(rename = "review_status")]
+    _review_status: Option<String>,
 }
 
 fn validate_standard_extensions(
     extensions: &BTreeMap<String, Vec<u8>>,
     members: &BTreeMap<String, MemberDigest>,
-    glyph_strokes: &HashMap<String, Vec<Vec<[f64; 2]>>>,
+    glyphs: &HashMap<&str, &CandidateV1>,
 ) -> Result<(), String> {
     let mut snapshot_cache: HashMap<String, Vec<Vec<[f64; 2]>>> = HashMap::new();
 
@@ -1165,7 +1159,7 @@ fn validate_standard_extensions(
             return Err("pressure-v1.json 的 schema_version 必须为 1".into());
         }
         for (cid, entry) in &ext.entries {
-            if !glyph_strokes.contains_key(cid) {
+            if !glyphs.contains_key(cid.as_str()) {
                 return Err(format!("pressure-v1.json 包含未知候选 ID：{cid}"));
             }
             let strokes = resolve_bound_trajectory(
@@ -1173,7 +1167,7 @@ fn validate_standard_extensions(
                 &entry.trajectory_digest,
                 entry.source_trajectory_ref.as_deref(),
                 members,
-                glyph_strokes,
+                glyphs,
                 extensions,
                 &mut snapshot_cache,
                 true,
@@ -1201,7 +1195,7 @@ fn validate_standard_extensions(
             return Err("timing-v1.json 的 schema_version 必须为 1".into());
         }
         for (cid, entry) in &ext.entries {
-            if !glyph_strokes.contains_key(cid) {
+            if !glyphs.contains_key(cid.as_str()) {
                 return Err(format!("timing-v1.json 包含未知候选 ID：{cid}"));
             }
             let strokes = resolve_bound_trajectory(
@@ -1209,7 +1203,7 @@ fn validate_standard_extensions(
                 &entry.trajectory_digest,
                 entry.source_trajectory_ref.as_deref(),
                 members,
-                glyph_strokes,
+                glyphs,
                 extensions,
                 &mut snapshot_cache,
                 true,
@@ -1274,7 +1268,7 @@ fn validate_standard_extensions(
             return Err("math-metrics-v1.json 的 schema_version 必须为 1".into());
         }
         for (cid, entry) in &ext.entries {
-            if !glyph_strokes.contains_key(cid) {
+            if !glyphs.contains_key(cid.as_str()) {
                 return Err(format!("math-metrics-v1.json 包含未知候选 ID：{cid}"));
             }
             resolve_bound_trajectory(
@@ -1282,7 +1276,7 @@ fn validate_standard_extensions(
                 &entry.trajectory_digest,
                 None,
                 members,
-                glyph_strokes,
+                glyphs,
                 extensions,
                 &mut snapshot_cache,
                 false,
@@ -1299,7 +1293,7 @@ fn validate_standard_extensions(
             return Err("provenance-v1.json 的 schema_version 必须为 1".into());
         }
         for (cid, entry) in &ext.entries {
-            if !glyph_strokes.contains_key(cid) {
+            if !glyphs.contains_key(cid.as_str()) {
                 return Err(format!("provenance-v1.json 包含未知候选 ID：{cid}"));
             }
             resolve_bound_trajectory(
@@ -1307,7 +1301,7 @@ fn validate_standard_extensions(
                 &entry.trajectory_digest,
                 None,
                 members,
-                glyph_strokes,
+                glyphs,
                 extensions,
                 &mut snapshot_cache,
                 false,
@@ -1470,8 +1464,6 @@ pub fn read_v1_archive(path: &Path) -> Result<PackageV1, String> {
     // Parse & validate all primary trajectories.
     let mut total_primary_points = 0usize;
     let mut candidates = Vec::with_capacity(ordered_cid_chars.len());
-    let mut glyph_strokes: HashMap<String, Vec<Vec<[f64; 2]>>> =
-        HashMap::with_capacity(ordered_cid_chars.len());
     let mut candidate_ids = Vec::with_capacity(ordered_cid_chars.len());
 
     for (cid, ch) in ordered_cid_chars {
@@ -1484,7 +1476,6 @@ pub fn read_v1_archive(path: &Path) -> Result<PackageV1, String> {
         if total_primary_points > MAX_TOTAL_PRIMARY_POINTS {
             return Err(format!("主轨迹总点数超过上限 {MAX_TOTAL_PRIMARY_POINTS}"));
         }
-        glyph_strokes.insert(cid.clone(), traj.strokes.clone());
         candidate_ids.push(cid.clone());
         candidates.push(CandidateV1 {
             id: cid,
@@ -1494,8 +1485,11 @@ pub fn read_v1_archive(path: &Path) -> Result<PackageV1, String> {
         });
     }
 
-    // Validate all supported standard extensions; unknown extensions are kept as-is.
-    validate_standard_extensions(&extensions, &manifest.members, &glyph_strokes)?;
+    // Extension checks only need a lookup into the validated candidates.
+    if !extensions.is_empty() {
+        let glyphs = candidates.iter().map(|c| (c.id.as_str(), c)).collect();
+        validate_standard_extensions(&extensions, &manifest.members, &glyphs)?;
+    }
 
     let core_sha256 = compute_core_sha256(&manifest.font_id, &manifest.members, &candidate_ids)?;
     Ok(PackageV1 {

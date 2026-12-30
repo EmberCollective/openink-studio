@@ -23,7 +23,7 @@ class TraceImportTests(unittest.TestCase):
             image.putpixel((0, 47), (0, 0, 0))
             calls = []
 
-            def run(cmd, **kwargs):
+            def run(cmd, **_kwargs):
                 calls.append(cmd)
                 with Image.open(output.with_suffix('.ppm')) as raster:
                     if len(calls) == 1:
@@ -61,7 +61,7 @@ class TraceImportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'trace.svg'
             expected = '<svg width="4" height="4"/>'
-            def run(*args, **kwargs):
+            def run(*_args, **_kwargs):
                 output.write_text(expected)
             with patch.object(trace_import.subprocess, 'run', side_effect=run) as mocked:
                 trace_import.trace_image(Image.new('RGB', (4, 4)), output, [])

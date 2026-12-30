@@ -11,31 +11,6 @@
   background: var(--bg-surface);
 }
 
-/* Borderless slim scrollbars inside font wizard & dialog (no vertical track divider line) */
-.ink-import ::-webkit-scrollbar,
-.inkfont-dialog ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.ink-import ::-webkit-scrollbar-track,
-.inkfont-dialog ::-webkit-scrollbar-track {
-  background: transparent;
-  border: 0;
-}
-.ink-import ::-webkit-scrollbar-thumb,
-.inkfont-dialog ::-webkit-scrollbar-thumb {
-  background: rgba(20, 20, 20, 0.16);
-  border-radius: 999px;
-}
-.ink-import ::-webkit-scrollbar-thumb:hover,
-.inkfont-dialog ::-webkit-scrollbar-thumb:hover {
-  background: rgba(20, 20, 20, 0.3);
-}
-.ink-import ::-webkit-scrollbar-corner,
-.inkfont-dialog ::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
 /* Compact header: title + borderless back action flush with 20px edge rail */
 .ink-import-header {
   flex: none;
@@ -49,8 +24,8 @@
 }
 .ink-import-header h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--font-size-dialog);
+  font-weight: 400;
   color: var(--text-primary);
 }
 .ink-import-header .header-ghost {
@@ -83,12 +58,11 @@
   gap: 7px;
   padding: 4px 0;
   border: 0;
-  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-body);
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.14s ease;
@@ -103,12 +77,12 @@
 .ink-step-index {
   width: 20px;
   height: 20px;
-  border-radius: 999px;
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--font-size-micro);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
@@ -117,7 +91,7 @@
 }
 .ink-step.current {
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 400;
 }
 .ink-step.current .ink-step-index {
   border-color: var(--accent);
@@ -142,7 +116,7 @@
 .ink-step-line {
   width: 100%;
   height: 1.5px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--border);
   transition: background 0.16s ease;
 }
@@ -163,7 +137,7 @@
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   background: rgba(239, 239, 239, 0.88);
-  font-size: 12px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
   color: var(--text-secondary);
   pointer-events: none;
@@ -183,7 +157,7 @@
 .ink-notice-dot {
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: 50%;
   background: var(--accent);
   flex-shrink: 0;
   animation: ink-notice-pulse 1.1s ease-in-out infinite;
@@ -223,7 +197,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   line-height: 1.25;
 }
 .ink-progress-main {
@@ -236,7 +210,7 @@
   text-overflow: ellipsis;
 }
 .ink-progress-main strong {
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -252,7 +226,7 @@
   gap: 8px;
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -260,13 +234,13 @@
   position: relative;
   width: 100%;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--border);
   overflow: hidden;
 }
 .ink-track-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   transition: width 0.22s ease;
 }
@@ -276,8 +250,8 @@
   color: #ffffff;
 }
 .ink-stop-cta:hover:not(:disabled) {
-  background: #b91c1c;
-  border-color: #b91c1c;
+  background: #842424;
+  border-color: #842424;
   color: #ffffff;
 }
 
@@ -319,7 +293,7 @@
 }
 .ink-file-path {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -333,16 +307,16 @@
   padding: 12px var(--ink-edge) 8px;
 }
 .ink-side-title {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-panel);
+  font-weight: 400;
   color: var(--text-primary);
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
 }
 .ink-side-title small {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--font-size-micro);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -350,7 +324,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--text-secondary);
   cursor: pointer;
   user-select: none;
@@ -376,7 +350,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .ink-empty-thumbs {
   grid-column: 1 / -1;
@@ -388,7 +362,7 @@
   display: flex;
   flex-direction: column;
   border: 1.5px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--bg-surface);
   overflow: hidden;
   cursor: pointer;
@@ -415,7 +389,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.92);
   cursor: pointer;
 }
@@ -442,13 +416,13 @@
   display: block;
 }
 .ink-page-thumb span {
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   color: var(--text-muted);
 }
 .ink-page-num {
   padding: 4px 6px;
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--font-size-micro);
+  font-weight: 400;
   text-align: center;
   color: var(--text-secondary);
   border-top: 1px solid var(--border-subtle);
@@ -456,7 +430,7 @@
 }
 .ink-page-card.active .ink-page-num {
   color: var(--accent-text);
-  font-weight: 600;
+  font-weight: 400;
   border-top-color: var(--accent-border);
   background: var(--accent-soft);
 }
@@ -491,12 +465,12 @@
   color: var(--text-primary);
 }
 .ink-param-heading strong {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-panel);
+  font-weight: 400;
 }
 .ink-param-heading span {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -526,7 +500,7 @@
 .ink-ref-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .ink-ref-table th,
@@ -536,7 +510,7 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 .ink-ref-table th {
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-muted);
 }
 .ink-ref-table tr:last-child td {
@@ -570,12 +544,12 @@
   min-width: 0;
 }
 .ink-preview-title strong {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-panel);
+  font-weight: 400;
   color: var(--text-primary);
 }
 .ink-preview-title span {
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -595,8 +569,8 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-body);
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
   margin-bottom: -1px;
@@ -608,7 +582,7 @@
 .ink-mode-tabs button.active {
   color: var(--accent-text);
   border-bottom-color: var(--accent);
-  font-weight: 600;
+  font-weight: 400;
 }
 .ink-preview-actions {
   display: inline-flex;
@@ -635,9 +609,8 @@
   background: transparent;
   padding: 0 6px;
   height: 26px;
-  border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   cursor: pointer;
@@ -746,7 +719,7 @@
   align-items: center;
   gap: 6px;
   margin-left: -6px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -755,11 +728,10 @@
   height: 28px;
   padding: 0 6px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
   background: var(--bg-input);
   color: var(--text-primary);
   text-align: center;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .ink-page-total {
@@ -779,17 +751,17 @@
   gap: 6px;
 }
 .ink-cal-col-head strong {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-panel);
+  font-weight: 400;
   color: var(--text-primary);
 }
 .ink-cal-col-head span {
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 .ink-issue-tag {
-  font-weight: 500;
+  font-weight: 400;
 }
 .ink-issue-tag.warn {
   color: var(--danger);
@@ -838,7 +810,7 @@
   height: 30px;
   min-height: 30px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
 }
 
 /* Bottom section inside single Step-3 left sidebar: 5-col color-coded character grid */
@@ -870,12 +842,11 @@
   justify-content: center;
   height: 36px;
   padding: 0;
-  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--bg-surface);
   color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--font-size-dialog);
+  font-weight: 400;
   cursor: pointer;
   transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
@@ -904,7 +875,7 @@
   background: var(--accent);
   border-color: var(--accent);
   color: #ffffff;
-  font-weight: 600;
+  font-weight: 400;
 }
 .ink-cal-queue-foot {
   flex: none;
@@ -915,7 +886,7 @@
   height: 32px;
   min-height: 32px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   white-space: nowrap;
 }
 
@@ -978,7 +949,7 @@
 }
 .ink-confirm-card h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-dialog);
 }
 .ink-confirm-list {
   display: flex;
@@ -994,7 +965,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
 }
 
 @media (max-width: 1200px) {
@@ -1007,4 +978,17 @@
   .ink-import-calibrating .ink-props-collapsed .ink-editor-body {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Normalize bare Step 1 param labels, Step 3 paragraph, and glyph small counters */
+.ink-param-section .field > label {
+  font-size: var(--font-size-body);
+  font-weight: 400;
+}
+.ink-confirm-card > p {
+  font-size: var(--font-size-section);
+  font-weight: 400;
+}
+.ink-fit-glyphs .button small {
+  font-size: var(--font-size-micro);
 }

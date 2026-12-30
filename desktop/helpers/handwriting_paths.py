@@ -101,8 +101,9 @@ def split_bezier(points, t):
     return tuple(left), tuple(reversed(right))
 
 
-def clip_segment(points, rect):
-    hull = bounds(points)
+def clip_segment(points, rect, hull=None):
+    if hull is None:
+        hull = bounds(points)
     if disjoint(hull, rect):
         return []
     if inside((hull[0], hull[1]), rect) and inside((hull[2], hull[3]), rect):
@@ -140,15 +141,30 @@ def clip_segment(points, rect):
     return result
 
 
-def crop_paths(paths, rect):
+def index_paths(paths):
+    """Build contiguous bounds arrays once for all crops on a traced page."""
+    import numpy as np
+    boxes = np.asarray([hull for hull, _ in paths], dtype=float, order='F')
+    left, top, right, bottom = boxes.reshape(-1, 4).T
+
+    def overlapping(rect):
+        # Inclusive edges and original indices preserve touching and shared-path warnings.
+        x0, y0, x1, y1 = rect
+        return np.flatnonzero((right >= x0) & (left <= x1) & (bottom >= y0) & (top <= y1)).tolist()
+
+    return overlapping
+
+
+def crop_paths(paths, rect, indices=None):
     """Return path d strings, whether real geometry was cut, and source path indices."""
     output, crossing, owners = [], False, []
-    for index, (hull, segments) in enumerate(paths):
+    for index in range(len(paths)) if indices is None else indices:
+        hull, segments = paths[index]
         if disjoint(hull, rect):
             continue
         pieces, previous, clipped = [], None, False
         for points, segment_hull in segments:
-            parts = [] if disjoint(segment_hull, rect) else clip_segment(points, rect)
+            parts = clip_segment(points, rect, segment_hull)
             if len(parts) != 1 or parts[0] != points:
                 clipped = True
             if not parts:

@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, ask } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, FolderOpen, LayoutGrid, Maximize2, Minus, Plus, Redo2, SlidersHorizontal, Square, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, FolderOpen, LayoutGrid, Maximize2, Minus, Plus, Redo2, Square, Undo2 } from "lucide-react";
 import { DraftNumberInput } from "./DraftNumberInput";
 import Toggle from "./Toggle";
 import { screenToCanvas } from "./pointerGeometry";
 import { InkConfirm, InkGlyphEditor, InkGlyphView } from "./InkGlyphEditor";
-import { inkCanvas, variantError, type InkPackage, type InkVariant } from "./inkfont";
+import { inkCanvas, inkfontChange, variantError, type InkSummary, type InkVariant } from "./inkfont";
 import { clampCrop, emptyImportHistory, glyphPageTransform, neighborhood, recordImport, sourceKey, travelImport, type Bounds, type Candidate, type ImportHistory, type InkImportOptions, type Page, type Result, type Snapshot, type Source } from "./inkfontImportModel";
 import "./inkfontImport.css";
-export type { InkImportOptions } from "./inkfontImportModel";
 
 const STEPS = ["选择素材", "切字与拟合", "人工校准", "确认入库"] as const;
 const STAGE_LABELS: Record<string, string> = {
@@ -68,7 +67,7 @@ function issueMeta(c: Candidate): { label: string; tone: "ok" | "warn" | "muted"
   return { label: `置信度 ${Math.round(c.confidence * 100)}%`, tone: "muted" };
 }
 
-export function InkFontImport({pack,onSaved,onCancel,options:initial}: {pack:InkPackage;onSaved:(p:InkPackage)=>void;onCancel:()=>void;options:InkImportOptions}) {
+export function InkFontImport({pack,onSaved,onCancel,options:initial}: {pack:InkSummary;onSaved:(p:InkSummary)=>void;onCancel:()=>void;options:InkImportOptions}) {
   const [options,setOptions]=useState({...initial,page:1});
   const [path,setPath]=useState(""),[models,setModels]=useState("");
   const [history,setHistory]=useState<ImportHistory>(emptyImportHistory);
@@ -99,7 +98,7 @@ export function InkFontImport({pack,onSaved,onCancel,options:initial}: {pack:Ink
   const snapshot=history.present,result=snapshot?.result,matches=!!snapshot&&sourceKey(snapshot.source)===key;
   const current=result?.candidates.find(c=>c.id===selected);
   const candidates=[...(result?.candidates||[])].sort((a,b)=>Number(!b.confirmed&&b.needs_review)-Number(!a.confirmed&&a.needs_review));
-  const confirmed=candidates.filter(c=>c.confirmed&&!c.excluded),locked=!!busy;
+  const locked=!!busy;
   const drafts=new Map([...pageHistories.current].map(([id,h])=>[id,h.present!] as const));
   if(snapshot)drafts.set(JSON.stringify([snapshot.source.path,snapshot.source.options.page]),snapshot);
   const selectedPages=pageSelections[path]||[];
@@ -168,7 +167,6 @@ export function InkFontImport({pack,onSaved,onCancel,options:initial}: {pack:Ink
     })();return()=>{canceled=true;};
   },[path,page?.page_count,thumbStart,options.python_path,step===0]);
 
-  function commit(next:Snapshot){setHistory(h=>recordImport(h,next));}
   function update(id:string,patch:Partial<Candidate>,record=true){setHistory(h=>{
     if(!h.present)return h;
     const next={...h.present,result:{...h.present.result,candidates:h.present.result.candidates.map(c=>c.id===id?{...c,...patch}:c)}};
@@ -343,7 +341,7 @@ export function InkFontImport({pack,onSaved,onCancel,options:initial}: {pack:Ink
   function edited(variant:InkVariant){if(!locked&&current&&!current.dirty)update(current.id,{character:variant.character,advance_mm:variant.advance_mm,canvas:variant.canvas,strokes:variant.strokes,confirmed:false,error:variantError(variant)?current.error:undefined});}
   async function save(){await run("正在追加字形…",async()=>{
     const variants=pending.map(c=>({id:crypto.randomUUID(),character:c.character,width_mm:c.width_mm,height_mm:c.height_mm,advance_mm:c.advance_mm,canvas:inkCanvas(c),strokes:c.strokes}));
-    const latest=await invoke<InkPackage>("inkfont_load",{id:pack.id});onSaved(await invoke<InkPackage>("inkfont_save",{package:{...latest,variants:[...latest.variants,...variants]}}));
+    onSaved(await inkfontChange(pack, {kind:"append", variants}));
   });}
 
   const historyTools=<div className="history-tools" role="group" aria-label="校准历史"><button className="icon-button" title="撤销校准 Ctrl+Z" aria-label="撤销校准" disabled={locked||!history.past.length} onClick={()=>travel()}><Undo2 size={15}/>撤销</button><button className="icon-button" title="重做校准 Ctrl+Shift+Z" aria-label="重做校准" disabled={locked||!history.future.length} onClick={()=>travel(true)}><Redo2 size={15}/>重做</button></div>;
@@ -475,7 +473,6 @@ export function InkFontImport({pack,onSaved,onCancel,options:initial}: {pack:Ink
           <div className="ink-side-scroll">
             <div className="ink-param-section">
               <div className="ink-param-heading">
-                <SlidersHorizontal size={15}/>
                 <strong>批量转换参数</strong>
                 <span>已选 {selectedPages.length} 页</span>
               </div>

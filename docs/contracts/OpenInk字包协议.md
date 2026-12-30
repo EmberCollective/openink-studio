@@ -39,7 +39,9 @@
 
 字形编辑器首次打开旧字形时，以原字面中心向两侧均匀展开为正方形，边长取原字面宽高中的较大值；已有 `canvas` 时直接恢复保存的画布。显示范围就是真实可编辑、可保存范围，包括原字面之外的负坐标区域，OCR 人工校准亦采用同一规则。保存、导出、重新打开均保留画布与全部笔迹。画布与书写尺寸分离，不拉伸或搬移原笔迹，基准线、原字面高度及原始切片映射保持不变，字距仍按实际笔迹推进。仅打开而不保存不改写字包。带扩展画布的字包需使用支持 `canvas` 的版本编辑，旧版本可能因旧边界校验而拒绝读取。
 
-托管目录为 `%LOCALAPPDATA%/OpenInkStudio/inkfonts`，以包 ID 命名。新建空包可保存；增删改通过完整字包提交，并检查 `revision`，防止旧窗口覆盖新改动。成功写入后 revision 加一；同目录临时文件完整写入并同步后再替换，失败保留原文件。
+托管目录为 `%LOCALAPPDATA%/OpenInkStudio/inkfonts`，以包 ID 命名。新建空包可保存；管理器按字形提交变更，后端在同一进程内串行检查 `revision`、读取原包并写回完整字包，防止旧窗口覆盖新改动。成功写入后 revision 加一；同目录临时文件完整写入并同步后再替换，失败保留原文件。
+
+`_catalog/<id>.sqlite3` 是可丢弃的本地索引，保存字符顺序、写法数和按字符、序号查询的笔迹。首次读取旧包时后台建索引，保存后更新。读取时校验来源文件属性、草稿状态、修订号和索引记录摘要。缺失、过期或损坏时回读并校验源文件，无法写入索引仍可使用字包。编辑、排版和导出始终以源字包为准。备份与迁移无需复制索引。
 
 导入得到新的包 ID，保留字形 ID；不会覆盖同名字包。编辑或删除单份字形不影响同字符的其他写法。「删除字包」位于「导出字包」旁，确认后删除本机整个字包，已有画布笔迹保留；需要备份时先导出。旧 `glyph-fonts/*.json` 字库继续支持，未自动迁移或覆盖。
 
@@ -55,7 +57,11 @@ OpenInk 字包与 gfont 共用横向排版和基准线的几何计算：保留�
 
 ## IPC
 
-`inkfont_list` 返回 `{id,name,path,characters:string[],variant_count,revision}[]`；`inkfont_load({id})` 返回完整字包。
+`inkfont_list` 返回 `{id,name,path,characters:string[],variant_counts:number[],variant_count,revision}[]`。字符按字包内首次出现的顺序排列，`variant_counts[i]` 是第 i 个字符的写法数。管理器通过以下接口避免传输整包笔迹。
+
+- `inkfont_variants({id,revision,requests})` 接受至多 120 个 `[字符,从零开始的写法序号]`，逐项按请求顺序返回字形。管理器仅统计已读到的字符，等当前页完整返回后才允许请求下一页。请求失败时保留已加载的页，允许重试。版本不符时须重新打开字库。
+- `inkfont_change({id,revision,change})` 返回新摘要。`change.kind` 为 `put` 时传 `variant`，为 `append` 时传 `variants`，为 `remove` 时传 `character` 和可选的 `variant_id`，省略 ID 表示删除该字全部写法。`undo` 只撤销最近一次删除，校验删除后的源文件与修订号。`inkfont_forget_undo({id,revision})` 释放对应快照。
+- `inkfont_import_summary({path})` 完成导入并返回摘要。`inkfont_load({id})` 仍返回完整字包。
 
 `inkfont_save({package})` 返回更新后的字包，新建时 `id:""`、`revision:0`；追加、编辑、删除字形均传当前 revision。`inkfont_import({path})` 返回新托管字包；`inkfont_export({id,path})` 导出；`inkfont_delete({id,revision})` 删除整个托管字包。
 

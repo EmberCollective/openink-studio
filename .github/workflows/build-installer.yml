@@ -152,7 +152,7 @@ jobs:
           npm.cmd --prefix desktop ci
           npm.cmd --prefix desktop/ui ci
 
-      - name: Stamp snapshot version (0.5.5+hash)
+      - name: Stamp snapshot version (1.0.0+hash)
         shell: python
         env:
           SEMVER_VERSION: ${{ steps.meta.outputs.semver_version }}

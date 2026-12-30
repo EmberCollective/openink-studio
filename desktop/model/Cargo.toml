@@ -9,3 +9,7 @@ path = "../src/model.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+
+[lints.rust]
+dead_code = "deny"
+unfulfilled_lint_expectations = "deny"

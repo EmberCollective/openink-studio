@@ -17,7 +17,7 @@ export async function paperChecks() {
     if (name === "poll_device") return events.splice(0);
     if (name === "import_document") return structuredClone(fixture);
     if (name === "font_document") return structuredClone(fixture);
-    if (name === "lined_text_document") return { ...fixture, width_mm: args.width_mm, height_mm: args.height_mm, strokes: [[{ x: 18, y: 29.5 }, { x: 28, y: 29.5 }]] };
+    if (name === "lined_text_document") return { document: { ...fixture, width_mm: args.width_mm, height_mm: args.height_mm, strokes: [[{ x: 18, y: 29.5 }, { x: 28, y: 29.5 }]] }, groups: [0] };
     if (name === "paper_background") return { path: "/cache/processed.png", source_path: args.path, kind: "image", page: args.page, page_count: 2, width_mm: args.width_mm, height_mm: args.height_mm, data_url: "data:image/png;base64,cGFnZQ==", corners: [[0, 0], [1, 0], [1, 1], [0, 1]], guide_lines: args.process ? lines : [] };
     if (name === "default_import_options") return {};
     if (name.startsWith("list_")) return [];
@@ -25,6 +25,10 @@ export async function paperChecks() {
     return null;
   };
   const button = (text: string) => { const b = [...document.querySelectorAll("button")].find(b => b.textContent?.trim() === text || b.title === text); assert.ok(b, `Missing ${text}`); return b; };
+  const assertLayoutOnly = (reason: string) => {
+    assert.equal(button("先应用背景").disabled, false, reason);
+    assert.equal([...document.querySelectorAll("button")].some(b => ["完成并应用", "开始书写"].includes(b.textContent?.trim() || "")), false, reason);
+  };
   const click = async (text: string) => { const b = button(text); assert.equal(b.disabled, false, `${text} enabled`); await act(async () => b.click()); };
   const draftNumber = async (selector: string, value: number) => { const input = document.querySelector<HTMLInputElement>(selector)!; assert.equal(input.disabled, false, `${selector} enabled during photo setup`); await act(async () => input.focus()); await act(async () => { Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, String(value)); input.dispatchEvent(new Event("input", { bubbles: true })); }); await act(async () => input.blur()); };
   const paths = () => [...document.querySelectorAll(".canvas-edit-layer polyline")].map(p => p.getAttribute("points"));
@@ -60,7 +64,7 @@ export async function paperChecks() {
       assert.ok(layer, "Guide editor is active while confirming lines");
       await act(async () => layer.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: x * 10, clientY: y * 10 })));
     }
-    await click("设备控制");
+    await click("控制");
     await guidePointer("pointerdown", 16, 28); await guidePointer("pointermove", 144, 32); await guidePointer("pointerup", 144, 32);
     assert.equal(button("属性").getAttribute("aria-pressed"), "true", "Selecting a guide opens the right properties panel automatically");
     assert.ok(document.querySelector('.selection-inspector input[aria-label="选区X"]'));
@@ -80,19 +84,19 @@ export async function paperChecks() {
     await click("清空"); assert.equal(button("确认 0 条并继续").disabled, true);
     await click("全选"); await click("显示全部定位横线"); assert.equal(document.querySelectorAll(".paper-guideline").length, 0);
     await click("显示全部定位横线"); await click("确认 2 条并继续");
-    assert.equal(button("完成并应用").disabled, true, "Real device confirmation is required, not IPC acceptance");
+    assertLayoutOnly("An unaligned background can be applied for layout only");
     await poll({ type: "connected", port: "MOCK" }, idle);
     await click("已对齐第一点，确认并移向第二点");
     await poll({ type: "origin_mode", automatic: false }, { type: "calibration_changed", origin: [160, 0] }, { type: "registration_changed", scale: 1, rotation_deg: 0 }, { type: "positioning", active: false }, idle);
     await poll({ type: "positioning", active: false }, idle);
     await click("已对齐第二点，完成校准");
-    assert.equal(button("完成并应用").disabled, true);
+    assert.equal(button("先应用背景").disabled, true, "Finishing calibration is locked until the device confirms");
     await poll({ type: "registration_changed", scale: 1.01, rotation_deg: 1 }, { type: "positioning", active: false }, idle);
     assert.equal(button("完成并应用").disabled, false);
     await poll({ type: "disconnected" });
-    assert.equal(button("完成并应用").disabled, true, "Disconnect invalidates completed physical alignment before applying background");
+    assertLayoutOnly("Disconnect invalidates alignment and allows layout only");
     await poll({ type: "connected", port: "MOCK" }, idle);
-    assert.equal(button("完成并应用").disabled, true, "Reconnect cannot reuse old physical alignment");
+    assertLayoutOnly("Reconnect cannot reuse old physical alignment");
     await click("已对齐第一点，确认并移向第二点");
     await poll({ type: "origin_mode", automatic: false }, { type: "calibration_changed", origin: [160, 0] }, { type: "registration_changed", scale: 1, rotation_deg: 0 }, { type: "positioning", active: false }, idle);
     await poll({ type: "positioning", active: false }, idle);

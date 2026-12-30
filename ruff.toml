@@ -1,0 +1,5 @@
+target-version = "py312"
+
+[lint]
+# Unused imports, locals, bindings and arguments, pointless statements and assignments.
+select = ["F", "ARG", "B007", "B018", "PLW0127", "RET504", "RUF059"]

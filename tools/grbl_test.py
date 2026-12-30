@@ -1,7 +1,8 @@
-import serial, time
+import time
 
 class Grbl:
     def __init__(self, port='COM10', baud=115200):
+        import serial
         self.sp = serial.Serial(port, baud, timeout=0.3)
         self.sp.dtr = True; self.sp.rts = True
         time.sleep(0.3)
@@ -29,20 +30,22 @@ class Grbl:
             time.sleep(0.03)
         return ('TIMEOUT: ' + ''.join(out)).strip()
 
-g = Grbl()
-print("unlock:", g.send('$X'))
-print("mm/abs:", g.send('G21 G90'))
-print("pen up:", g.send('M5'))
-print("dry move:", g.send('G0 X5 Y5 F2500'))
-print("home:", g.send('G0 X0 Y0'))
-print("--- draw 10mm test square ---")
-print("goto:", g.send('G0 X10 Y10'))
-print("pen dn:", g.send('M3 S1000'))
-print("dwell:", g.send('G4 P0.3'))
-for c in ['G1 X20 Y10 F1500', 'G1 X20 Y20', 'G1 X10 Y20', 'G1 X10 Y10']:
-    print(c, '->', g.send(c))
-print("pen up:", g.send('M5'))
-print("dwell:", g.send('G4 P0.3'))
-print("home:", g.send('G0 X0 Y0'))
-g.sp.close()
-print("TEST COMPLETE")
+
+if __name__ == '__main__':
+    g = Grbl()
+    print("unlock:", g.send('$X'))
+    print("mm/abs:", g.send('G21 G90'))
+    print("pen up:", g.send('M5'))
+    print("dry move:", g.send('G0 X5 Y5 F2500'))
+    print("home:", g.send('G0 X0 Y0'))
+    print("--- draw 10mm test square ---")
+    print("goto:", g.send('G0 X10 Y10'))
+    print("pen dn:", g.send('M3 S1000'))
+    print("dwell:", g.send('G4 P0.3'))
+    for c in ['G1 X20 Y10 F1500', 'G1 X20 Y20', 'G1 X10 Y20', 'G1 X10 Y10']:
+        print(c, '->', g.send(c))
+    print("pen up:", g.send('M5'))
+    print("dwell:", g.send('G4 P0.3'))
+    print("home:", g.send('G0 X0 Y0'))
+    g.sp.close()
+    print("TEST COMPLETE")

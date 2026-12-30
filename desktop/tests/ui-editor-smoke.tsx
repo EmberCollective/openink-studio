@@ -75,15 +75,15 @@ export async function appIntegration(){
  assert.equal(document.querySelector('.ruler-top, .ruler-left'),null,'Approved workspace has no rulers');
  assert.ok(document.querySelector('.canvas-panel .canvas-pointer-wrapper'),'Coordinate observation wraps the real paper for every editing tool');
  assert.equal(document.querySelector('.topbar-actions > :last-child')?.getAttribute('aria-label'),'规划与机器侧栏','Right sidebar toggle stays at the far-right topbar location');
- assert.ok(document.querySelector('.canvas-toolbar .path-edit-toolbar'),'Editing belongs above the canvas');assert.ok(document.querySelector('.canvas-bottom .history-tools'),'History belongs at the bottom left');assert.equal(document.querySelector('.topbar .path-edit-toolbar'),null);
+ assert.ok(document.querySelector('.canvas-toolbar .path-edit-toolbar'),'Editing belongs above the canvas');assert.ok(document.querySelector('.canvas-toolbar .history-tools'),'History belongs at the top right of the canvas toolbar');assert.equal(document.querySelector('.topbar .path-edit-toolbar'),null);
  const footerInsert=document.querySelector('.left-panel > fieldset > .left-action') as HTMLElement;
  assert.ok(footerInsert,'Insert action must be a fixed sibling of the scroll area');assert.equal(footerInsert.hidden,false);
  const css=fs.readFileSync('desktop/ui/src/styles.css','utf8');
  assert.ok(!/\.left-panel\s+\.panel-scroll\s+\.button\.primary\s*\{\s*display:\s*none/.test(css),'A broad primary-button hide rule can suppress the only insert action');
- const inlineRule=css.match(/\.left-panel \.inline-submit\s*\{[^}]+\}/)![0];
- const visibilityStyle=document.createElement('style');visibilityStyle.textContent='.button { display: inline-flex; }'+inlineRule;document.head.append(visibilityStyle);
- assert.notEqual(window.getComputedStyle(footerInsert.querySelector('button')!).display,'none','Actual insertion footer must remain visible under production hide selector');
- document.querySelectorAll('.left-panel .inline-submit').forEach(button=>assert.equal(window.getComputedStyle(button).display,'none','Only redundant inline actions are hidden'));visibilityStyle.remove();
+ const insert=footerInsert.querySelector('button.workbench-action') as HTMLButtonElement;
+ assert.ok(insert && !insert.hidden && insert.dataset.action==='insertFile','The fixed footer owns file insertion');
+ assert.equal(document.querySelectorAll('.left-panel button[data-action^="insert"]').length,1);
+ assert.equal(document.querySelector('.left-panel .inline-submit'),null,'No duplicate hidden submit actions');
  assert.equal(document.querySelector('g[aria-label="完整走线"]'),null,'Complete route must default off for dense glyph pages');
  const boardTab=document.querySelector('nav.activity-rail button[aria-label="画板"]') as HTMLButtonElement;
  const materialTab=document.querySelector('nav.activity-rail button[aria-label="素材"]') as HTMLButtonElement;
@@ -98,7 +98,8 @@ export async function appIntegration(){
  const fitViewport=document.querySelector('.paper-scroll') as HTMLElement;
  Object.defineProperties(fitViewport,{clientWidth:{value:1200,configurable:true},clientHeight:{value:800,configurable:true}});
  fitViewport.style.padding='0px';
- await click('适应画布');
+ const zoomSelect=document.querySelector('select[aria-label="画布缩放比例"]') as HTMLSelectElement;
+ await act(async()=>{zoomSelect.value='fit';zoomSelect.dispatchEvent(new Event('change',{bubbles:true}));});
  const paperElement=document.querySelector('.paper') as HTMLElement;
  const paperHeightAtFit=parseFloat(paperElement.style.height);
  assert.ok(paperHeightAtFit>750 && paperHeightAtFit<=800,'100% fits the paper, not the large reference prototype scene');
@@ -112,8 +113,8 @@ export async function appIntegration(){
  await click('显示机器虚影');assert.equal(document.querySelector('[data-reference="ghost"]'),null);
  assert.ok(document.querySelector('.machine-reference text'),'Hiding ghost keeps axes');
  await number('画布旋转角度',37);assert.equal(referenceTransform(),fixedReference);
- await click('显示机器虚影');await click('复位画布');
- assert.equal(findButton('复位画布').disabled,true);
+ await click('显示机器虚影');await number('画布旋转角度',0);
+ assert.equal((document.querySelector('input[aria-label="画布旋转角度"]') as HTMLInputElement).value,'0');
  assert.deepEqual(shapes(),referenceShapes,'Display rotation never edits writing paths');
  assert.deepEqual(requests.filter(r=>r.name==='device_command').slice(referenceCommands).map(r=>r.args.command.type),['forget_calibration','forget_calibration','forget_calibration'],'Paper angle changes invalidate calibration without motion');
  assert.equal(findButton('开始书写').disabled,true,'Changing placement requires alignment');
@@ -161,18 +162,18 @@ export async function appIntegration(){
  events.push({type:'timing',total_seconds:120,cumulative_seconds:[20,120]},{type:'job_started'},{type:'progress',sent:2,total:2},{type:'status',status:{state:'Run',position:[3,-4,0],wco:[0,0,0]}});await poll();
  assert.equal(findButton('显示机器虚影').disabled,true);
  assert.equal(findButton('画布顺时针旋转 90°').disabled,true);
- assert.ok(document.querySelector('[aria-label="任务时间估算"]')?.textContent?.includes('预计总耗时'));assert.ok(document.querySelector('[aria-label="任务时间估算"]')?.textContent?.includes('等待设备完成'),'All ACKed commands still wait for physical device completion');
  await click('预览 CNC / G-code');
  assert.deepEqual(requests.filter(r=>r.name==='generate_gcode').at(-1)!.args.job.document.strokes,sent.strokes,'Active-job CNC must retain frozen route after pen moves');
  await click('导出 .gcode');assert.deepEqual(requests.filter(r=>r.name==='export_gcode').at(-1)!.args.job.document.strokes,sent.strokes);
  assert.equal(requests.filter(r=>r.name==='optimize_document').length,plannedBeforeMotion,'Active preview/export must not plan from moving pen');await click('关闭');
  assert.equal((document.querySelector('.path-edit-toolbar button') as HTMLButtonElement).disabled,true,'Editing must lock while a job is active');
  await act(async()=>rightToggle());assert.equal((document.querySelector('.right-panel') as HTMLElement).hidden,true);
- assert.ok(document.querySelector('.topbar button.danger'),'Stop remains accessible with machine panel collapsed');assert.equal(document.querySelector('.canvas-edit-layer.active'),null);
+ assert.equal(document.querySelector('.topbar button.danger'),null,'Topbar stays clean without a stop button when machine panel is collapsed');assert.equal(document.querySelector('.canvas-edit-layer.active'),null);
  await act(async()=>rightToggle());assert.equal(document.querySelector('.canvas-edit-layer.active'),null,'Reopening panel must not bypass active job read-only policy');
  events.push({type:'job_rejected',reason:'mock repeated command refused; current job remains active',running:true});await poll();
  assert.ok(document.querySelector('.status-message')?.textContent?.includes('mock repeated command refused; current job remains active'),'The rejected-command reason field must be presented in the visible status message');
- assert.equal(findButton('开始书写').disabled,true,'Rejected extra command must not mark an active job idle');
+ assert.ok(findButton('暂停书写').matches('.workbench-action.task-pause-btn:not(.primary)'));
+ assert.equal(findButton('暂停书写').disabled,false,'Rejected extra command must not mark an active job idle');
  events.push({type:'job_rejected',reason:'mock preflight rejected',running:false},{type:'status',status:{state:'Idle',position:[0,0,0],wco:[0,0,0]}});await poll();
  assert.ok(document.querySelector('.status-message')?.textContent?.includes('mock preflight rejected'),'The preflight rejection reason must be presented in the visible status message');
  assert.equal(findButton('开始书写').disabled,false,'Preflight rejection must release running state while retaining connection');
@@ -227,7 +228,7 @@ async function recoveryAndCoordinates(){
  const marker=(kind:string)=>document.querySelector(`svg .coordinate-overlay [data-coordinate="${kind}"]`);
  const assertMarker=(kind:string,x:number,y:number)=>{const node=marker(kind);assert.ok(node,`Missing ${kind} marker`);assert.ok(Math.abs(Number(node.getAttribute('data-x'))-x)<1e-8,`${kind} X must agree with the independent work-coordinate mapping`);assert.ok(Math.abs(Number(node.getAttribute('data-y'))-y)<1e-8,`${kind} Y must agree with the independent work-coordinate mapping`);};
  assert.equal(marker('origin'),null,'Unknown controller position must not invent an origin');assert.equal(marker('pen'),null,'Unknown controller position must not invent a pen location');
- assert.ok(document.querySelector('.coordinate-unknown')?.textContent,'Uncalibrated controller must present a visible explanation');
+ assert.equal(document.querySelector('.run-readiness-text')?.textContent,'请先连接设备','Before telemetry arrives the readiness hint explains the missing device');
  events.push({type:'ports',ports:[{name:'MOCK',description:'Offline mock controller',preferred:true}]},{type:'connected',port:'MOCK'},{type:'status',status:{state:'Idle',position:[5,-6,0],wco:[0,0,0]}});await poll();
  assert.equal(findButton('开始书写').disabled,false);assert.equal(findButton('移动到指定点').disabled,true);assert.equal(findButton('返回定位点1').disabled,true);
  assert.equal(marker('origin'),null,'Known telemetry must not auto-calibrate the paper origin');
@@ -311,10 +312,9 @@ async function fitPageChecks(){
  const root=createRoot(document.getElementById('root')!);await act(async()=>root.render(<App/>));await click('导入素材…');
  events.push({type:'connected',port:'MOCK'},{type:'status',status:{state:'Idle',position:[0,0,0],wco:[0,0,0]}},{type:'origin_mode',automatic:false},{type:'calibration_changed',origin:[0,0]});await poll();
  assert.equal(findButton('开始书写').disabled,false,'Paper bounds must not impose a machine travel limit');
- await click('适配画布');assert.equal(findButton('开始书写').disabled,false,'Optional fit preserves runnable geometry');
  await click('导出 SVG');const fitted=requests.filter(r=>r.name==='export_document').at(-1)!.args.document;
  const points=fitted.strokes.flat();const ys=points.map((p:any)=>p.y);
- assert.ok(Math.min(...ys)>=0);assert.ok(Math.max(...ys)<=240,'Fit uses the chosen page bounds');
+ assert.ok(Math.min(...ys)>=0);assert.ok(Math.max(...ys)<=240,'Oversized import auto-fits within the chosen page bounds');
  await click('全选路径 Ctrl+A');await number('选区Y',190);
  assert.equal(findButton('开始书写').disabled,false,'Finite placement outside the page remains runnable');
  assert.equal(requests.filter(r=>r.name==='device_command'&&r.args.command.type==='run').length,0,'Editing never starts motion');
@@ -403,7 +403,7 @@ async function routeComparisonChecks(){
  const compared=requests.filter(r=>r.name==='compare_routes').at(-1)!.args;
  assert.equal(compared.official_baseline,false,'SVG/PDF references cannot claim official gfont order');assert.equal(compared.job.z_down,4);assert.equal(compared.job.feed,1500);assert.equal(compared.job.travel_feed,2500);assert.equal(compared.trajectory_enabled,false);assert.equal(compared.max_gap_mm,0);assert.equal(compared.deduplicate,false);
  assert.ok(document.querySelector('svg[aria-label="优化方案墨迹对照"]'));assert.equal(document.querySelector('svg[aria-label="优化方案墨迹对照"] line'),null,'Comparison renders ink only, never full-route travel');
- assert.ok(document.querySelector('[role="dialog"]')?.textContent?.includes('完整用时'));assert.ok(document.querySelector('[role="dialog"]')?.textContent?.includes('不含加减速和通信等待'));
+ assert.ok(document.querySelector('[role="dialog"]')?.textContent?.includes('完整用时'));assert.ok(document.querySelector('[role="dialog"]')?.textContent?.includes('额外连笔'));
  assert.equal(findButton('应用合并方案').disabled,false,'4.99% savings is a user choice');assert.equal(findButton('应用连写方案').disabled,false);assert.equal([...document.querySelectorAll('button')].some(b=>b.textContent==='应用当前规划'),false,'Trajectory is independently controlled, never applied from comparison');
  const gapToggle=document.querySelector('input[aria-label="允许跨小间隙连笔"]') as HTMLInputElement;const dedupToggle=document.querySelector('input[aria-label="删除重叠笔路"]') as HTMLInputElement;
  assert.equal(gapToggle.checked,false);assert.equal(dedupToggle.checked,false);assert.equal((document.querySelector('input[aria-label="最大连接距离"]') as HTMLInputElement).value,'0.3');
@@ -412,10 +412,17 @@ async function routeComparisonChecks(){
  mergedSavings=-1;await click('重新计算对照');assert.equal(findButton('应用合并方案').disabled,false,'Slower candidates remain manually selectable');
  await act(async()=>{gapToggle.click();dedupToggle.click();});assert.equal(findButton('应用合并方案').disabled,true,'Changed writing options invalidate comparison');await number('最大连接距离',2);assert.equal((document.querySelector('input[aria-label="最大连接距离"]') as HTMLInputElement).value,'1');await number('最大连接距离',.4);
  await click('重新计算对照');const aggressiveRequest=requests.filter(r=>r.name==='compare_routes').at(-1)!.args;assert.equal(aggressiveRequest.max_gap_mm,.4);assert.equal(aggressiveRequest.deduplicate,true);assert.equal(aggressiveRequest.trajectory_enabled,false);
- await click('激进连写');assert.ok(document.querySelector('g[aria-label="新增连笔"] polyline'),'Extra ink bridges are separately highlighted');assert.ok(document.querySelector('[role="dialog"]')?.textContent?.includes('保留原墨迹，有新增连线'));assert.equal(findButton('应用连写方案').disabled,false,'Coverage-preserved candidate with added ink can be eligible despite geometry changes');await click('应用连写方案');assert.equal(shapes().length,1);assert.equal(findButton('优化轨迹').getAttribute('aria-pressed'),'false');await click('撤销 Ctrl+Z');assert.deepEqual(shapes(),before);
- await click('优化书写对照');await click('应用合并方案');assert.equal(shapes().length,1);assert.equal(document.querySelectorAll('.material-item').length,1);assert.equal(findButton('优化轨迹').getAttribute('aria-pressed'),'false','Applying merged writing must not enable trajectory optimization');
- await click('撤销 Ctrl+Z');assert.deepEqual(shapes(),before,'Applying merged comparison must be undoable');assert.equal(document.querySelectorAll('.material-item').length,1);
- await click('重做 Ctrl+Shift+Z');assert.equal(shapes().length,1);await click('删除素材 Offline generated trajectory fixture');assert.equal(shapes().length,0,'Merged strokes retain original material ownership');
+ await click('激进连写');assert.ok(document.querySelector('g[aria-label="新增连笔"] polyline'),'Extra ink bridges are separately highlighted');assert.equal(findButton('应用连写方案').disabled,false,'Coverage-preserved candidate with added ink can be eligible despite geometry changes');await click('应用连写方案');assert.equal(shapes().length,1);assert.equal(findButton('优化轨迹').getAttribute('aria-pressed'),'false');await click('撤销 Ctrl+Z');assert.deepEqual(shapes(),before);
+ // The workspace no longer lists individual materials. Check their persisted ownership.
+ const verifyOwnership=async(count:number)=>{
+   await click('保存工程');
+   const saved=requests.filter(r=>r.name==='save_project').at(-1)!.args.project.pages[0].document;
+   assert.equal(saved.materials.length,1);assert.equal(saved.materials[0].name,fixture.name);
+   assert.deepEqual(saved.strokeOwners,Array(count).fill(saved.materials[0].id));
+ };
+ await click('优化书写对照');await click('应用合并方案');assert.equal(shapes().length,1);await verifyOwnership(1);assert.equal(findButton('优化轨迹').getAttribute('aria-pressed'),'false','Applying merged writing must not enable trajectory optimization');
+ await click('撤销 Ctrl+Z');assert.deepEqual(shapes(),before,'Applying merged comparison must be undoable');await verifyOwnership(2);
+ await click('重做 Ctrl+Shift+Z');assert.equal(shapes().length,1);await verifyOwnership(1);await click('全选路径 Ctrl+A');await click('删除 Delete');assert.equal(shapes().length,0,'Merged strokes are still editable');
  await act(async()=>root.unmount());console.log('PASS: route comparison ink-only overlays, full-time stats, exact job options, stale rejection, apply/undo/redo and material ownership.');
 }
 async function materialCompositionChecks(){
@@ -446,25 +453,7 @@ async function materialCompositionChecks(){
  assert.equal(document.querySelector('details.glyph-extraction'),null,'Retired glyph extraction controls stay removed');
  await act(async()=>root.unmount());console.log('PASS: multiple materials append without losing edits; optimization and undo; mocked IPC only.');
 }
-export async function run(){
- await textLayoutChecks();
- await fontPreviewChecks();
- await editorMenuChecks();
- await projectLifecycleChecks();
- await projectChecks();
- await clipboardChecks();
- await registrationHandleChecks();
- await registrationChecks();
- calibrationChecks();
- await writtenChecks();
- await batchChecks();
- await panChecks();
- await paperChecks();
- await backgroundChecks();
- await transformHandleChecks();
- await routeHookChecks();
- await numericDraftChecks();
- independentCoordinateChecks();
+async function canvasEditingChecks(){
  const root=createRoot(document.getElementById('root')!);await act(async()=>root.render(<Harness/>));
  assert.ok(document.querySelector('.canvas-edit-layer.active'),'A drawing must be immediately box-selectable');await dragBox(2,2,22,22);
  const untouched=copy(latest.strokes[1]);await number('选区X',25);
@@ -476,12 +465,21 @@ export async function run(){
  await click('全选路径 Ctrl+A');const prior=copy(latest);const min=Math.min(...prior.strokes.flat().map((p:any)=>p.x));await number('选区X',min+7);
  latest.strokes.forEach((s,i)=>s.forEach((p,k)=>assert.ok(Math.abs(p.x-prior.strokes[i][k].x-7)<1e-8,'Whole-selection translation must persist')));
  await act(async()=>root.unmount());console.log('PASS: real CanvasEditing React hook — selection move/no drift, resize, rotate, copy/paste, cut, undo, whole-selection translation. Offline jsdom only; no GUI or hardware acceptance.');
- await appIntegration();
- await sourceParity('pdf');await sourceParity('gfont');
- await materialCompositionChecks();
- await recoveryAndCoordinates();
- await fitPageChecks();
- await submissionLockChecks();
- await pendingRouteStopChecks();
- await routeComparisonChecks();
+}
+
+export async function run() {
+  const checks = [
+    textLayoutChecks, fontPreviewChecks, editorMenuChecks, projectLifecycleChecks, projectChecks,
+    clipboardChecks, registrationHandleChecks, registrationChecks, calibrationChecks, writtenChecks,
+    batchChecks, panChecks, paperChecks, backgroundChecks, transformHandleChecks, routeHookChecks,
+    numericDraftChecks, independentCoordinateChecks, canvasEditingChecks, appIntegration,
+    () => sourceParity('pdf'), () => sourceParity('gfont'), materialCompositionChecks,
+    recoveryAndCoordinates, fitPageChecks, submissionLockChecks, pendingRouteStopChecks, routeComparisonChecks,
+  ];
+  for (const check of checks) {
+    // Opening projects and editing speeds persist settings. Each suite starts with its own defaults.
+    window.localStorage.clear();
+    delete (globalThis as any).__saveMock;
+    await check();
+  }
 }

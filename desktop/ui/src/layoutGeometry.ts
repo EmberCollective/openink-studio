@@ -30,7 +30,7 @@ export function resizePositioning(setup: RegistrationSetup, before: Layout, afte
   return { ...setup, points: points.slice(0, 2), ...(setup.point3 ? { point3: points[2] } : {}), selected_profile: "" };
 }
 
-export function validateLayout(layout: Layout): void {
+function validateLayout(layout: Layout): void {
   if (!/^[a-zA-Z0-9_-]{1,96}$/.test(layout.id) || !layout.name.trim() || typeof layout.description !== "string"
     || !dimension(layout.width_mm) || !dimension(layout.height_mm)
     || !Number.isFinite(layout.margin_mm) || layout.margin_mm < 0 || layout.margin_mm * 2 >= Math.min(layout.width_mm, layout.height_mm)

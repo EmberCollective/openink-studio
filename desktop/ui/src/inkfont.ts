@@ -3,15 +3,26 @@ import type { Point } from "./editorGeometry";
 import { boundsOf } from "./editorGeometry.ts";
 
 export type InkVariant = { id: string; character: string; width_mm: number; height_mm: number; advance_mm: number; strokes: Point[][]; canvas?: { x: number; y: number; width: number; height: number } };
-export type InkPackage = { format: "inkfont" | "openink-font"; version: 1; id: string; name: string; revision: number; variants: InkVariant[]; font_id?: string; v1_state?: unknown };
-export type InkSummary = { id: string; name: string; path: string; characters: string[]; variant_count: number; revision: number };
+type InkPackage = { format: "inkfont" | "openink-font"; version: 1; id: string; name: string; revision: number; variants: InkVariant[]; font_id?: string; v1_state?: unknown };
+export type InkSummary = { id: string; name: string; path: string; characters: string[]; variant_counts: number[]; variant_count: number; revision: number };
 export const inkfontList = () => invoke<InkSummary[]>("inkfont_list");
-export const inkfontLoad = (id: string) => invoke<InkPackage>("inkfont_load", { id });
+export type InkChange =
+  | { kind: "put"; variant: InkVariant }
+  | { kind: "append"; variants: InkVariant[] }
+  | { kind: "remove"; character: string; variant_id?: string }
+  | { kind: "undo" };
+export const inkfontChange = ({ id, revision }: InkSummary, change: InkChange) =>
+  invoke<InkSummary>("inkfont_change", { id, revision, change });
+export const forgetInkUndo = ({ id, revision }: InkSummary) => invoke<void>("inkfont_forget_undo", { id, revision });
+export const pageSize = 120;
+export type GlyphRequest = [character: string, ordinal: number];
+export const inkfontVariants = ({ id, revision }: InkSummary, requests: GlyphRequest[]) =>
+  invoke<InkVariant[]>("inkfont_variants", { id, revision, requests });
 export const inkfontSave = (pack: InkPackage) => invoke<InkPackage>("inkfont_save", { package: pack });
-export const inkfontImport = (path: string) => invoke<InkPackage>("inkfont_import", { path });
+export const inkfontImport = (path: string) => invoke<InkSummary>("inkfont_import_summary", { path });
 export const inkfontExport = (id: string, path: string) => invoke<void>("inkfont_export", { id, path });
 export const inkfontDelete = (id: string, revision: number) => invoke<void>("inkfont_delete", { id, revision });
-export type BaselineNormalizeResult = { revision: number; adjusted: number; skipped: number; total: number; limit_mm: number; max_shift_mm: number; mean_shift_mm: number; backup: string };
+type BaselineNormalizeResult = { revision: number; adjusted: number; skipped: number; total: number; limit_mm: number; max_shift_mm: number; mean_shift_mm: number; backup: string };
 export const inkfontNormalizeBaseline = (id: string, maxShiftMm?: number) => invoke<BaselineNormalizeResult>("inkfont_normalize_baseline", { id, max_shift_mm: maxShiftMm ?? null });
 export const newInkPackage = (name: string): InkPackage => ({ format: "inkfont", version: 1, id: "", name: name.trim(), revision: 0, variants: [] });
 export const newInkVariant = (character = ""): InkVariant => ({ id: crypto.randomUUID(), character, width_mm: 20, height_mm: 20, advance_mm: 20, strokes: [] });
@@ -75,22 +86,24 @@ export function variantError(variant: InkVariant): string {
   return "";
 }
 
-export function replaceVariant(pack: InkPackage, variant: InkVariant): InkPackage {
-  const error = variantError(variant);
-  if (error) throw new Error(error);
-  const exists = pack.variants.some(v => v.id === variant.id);
-  return { ...pack, variants: exists ? pack.variants.map(v => v.id === variant.id ? variant : v) : [...pack.variants, variant] };
-}
-
-export function previewInkText(pack: InkPackage, text: string, random = Math.random) {
-  const byChar = new Map<string, InkVariant[]>();
-  for (const variant of pack.variants) {
-    const variants = byChar.get(variant.character) || [];
-    variants.push(variant); byChar.set(variant.character, variants);
-  }
-  return Array.from(text).map(character => {
-    const variants = byChar.get(character) || [];
-    const index = Math.floor(random() * variants.length);
-    return { character, ordinal: index + 1, variant: variants[index] ? structuredClone(variants[index]) : null };
+// Draw independently per occurrence. Only transfer each selected writing once.
+// Returned rows are immutable snapshots, never mutated by the glyph editor.
+export async function previewInkText(pack: InkSummary, text: string, random = Math.random, read = inkfontVariants) {
+  const counts = new Map(pack.characters.map((c, i) => [c, pack.variant_counts[i]]));
+  const unique = new Map<string, GlyphRequest>();
+  const choices = Array.from(text, character => {
+    const count = counts.get(character) ?? 0;
+    const index = Math.floor(random() * count);
+    const key = character + index;
+    if (count) unique.set(key, [character, index]);
+    return { character, ordinal: index + 1, key };
   });
+  const requests = [...unique.values()];
+  const rows = new Map<string, InkVariant>();
+  for (let i = 0; i < requests.length; i += pageSize) {
+    const batch = requests.slice(i, i + pageSize);
+    const variants = await read(pack, batch);
+    batch.forEach(([c, n], j) => rows.set(c + n, variants[j]));
+  }
+  return choices.map(({ character, ordinal, key }) => ({ character, ordinal, variant: rows.get(key) ?? null }));
 }

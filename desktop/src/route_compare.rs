@@ -143,13 +143,9 @@ pub fn compare_with_options(
         let geometry_preserved = reference == ink(&document);
         let coverage_preserved =
             geometry_preserved || stroke_refine::covers(&job.document, &document);
-        let (draw_mm, travel_mm, z_mm, estimated_seconds) = measure(
-            &Job {
-                document: document.clone(),
-                ..job.clone()
-            },
-            start,
-        )?;
+        let candidate = Job { document, ..job };
+        let (draw_mm, travel_mm, z_mm, estimated_seconds) = measure(&candidate, start)?;
+        let document = candidate.document;
         Ok(Variant {
             id: id.into(),
             label: label.into(),
@@ -196,27 +192,23 @@ pub fn compare_with_options(
         current_ms,
     )?;
     let timer = Instant::now();
-    let mut groups: Vec<(String, Document)> = vec![];
-    for (stroke, owner) in job.document.strokes.iter().zip(&owners) {
-        let index = groups
-            .iter()
-            .position(|(id, _)| id == owner)
-            .unwrap_or_else(|| {
-                groups.push((
-                    owner.clone(),
-                    Document {
-                        strokes: vec![],
-                        ..job.document.clone()
-                    },
-                ));
-                groups.len() - 1
-            });
-        groups[index].1.strokes.push(stroke.clone());
-    }
-    let mut merged = Document {
-        strokes: vec![],
-        ..job.document.clone()
+    // Keep first-seen owner order without cloning all strokes for each group.
+    let empty_document = || Document {
+        name: job.document.name.clone(),
+        width_mm: job.document.width_mm,
+        height_mm: job.document.height_mm,
+        strokes: Vec::new(),
     };
+    let mut groups = Vec::new();
+    let mut positions = std::collections::HashMap::new();
+    for (stroke, owner) in job.document.strokes.iter().zip(&owners) {
+        let index = positions.entry(owner).or_insert_with(|| {
+            groups.push((owner.clone(), empty_document()));
+            groups.len() - 1
+        });
+        groups[*index].1.strokes.push(stroke.clone());
+    }
+    let mut merged = empty_document();
     let mut merged_owners = vec![];
     for (owner, group) in &groups {
         let result = stroke_merge::merge(&group, allow_reverse)?;
@@ -240,10 +232,7 @@ pub fn compare_with_options(
     let mut variants = vec![original, current, merged];
     if options.max_gap_mm > 0. || options.deduplicate {
         let timer = Instant::now();
-        let mut refined = Document {
-            strokes: vec![],
-            ..job.document.clone()
-        };
+        let mut refined = empty_document();
         let mut refined_owners = vec![];
         let mut bridges = vec![];
         let mut removed = 0.;

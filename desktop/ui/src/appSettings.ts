@@ -8,7 +8,7 @@
 
 export const APP_SETTINGS_KEY = "openink-app-settings-v1";
 
-export type WritingSettings = {
+type WritingSettings = {
   feed: number;
   travel_feed: number;
   z_feed: number;
@@ -16,7 +16,7 @@ export type WritingSettings = {
   jog_step: number;
 };
 
-export type AppSettings = {
+type AppSettings = {
   python_path: string;
   autotrace_path: string;
   dpi: number;
@@ -40,7 +40,7 @@ export type AppSettings = {
   stroke_tip_end: number;
 };
 
-export type SettingsStorage = {
+type SettingsStorage = {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 };

@@ -1,5 +1,4 @@
 """Offline curve geometry and strict AutoTrace import regressions."""
-import math
 from pathlib import Path
 import sys
 import tempfile
@@ -80,7 +79,7 @@ class FlattenAutoTraceTests(unittest.TestCase):
         self.assertEqual(paths[1], [(4,4,0),(5,5,1)])
 
     def test_viewbox_mapping(self):
-        report, paths = self.convert('<path fill="none" stroke="black" d="M10 20 L20 30"/>',
+        _, paths = self.convert('<path fill="none" stroke="black" d="M10 20 L20 30"/>',
                                      width='100px',height='200px',viewBox='10 20 50 100')
         self.assertEqual(paths, [[(0,0,0),(2,2,1)]])
 

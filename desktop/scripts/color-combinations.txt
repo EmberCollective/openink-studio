@@ -1,0 +1,289 @@
+# OpenInk Studio UI PR #11 - 738af5cb52cffef190296a15e2dae8604a3466e6
+--accent-border=#c4d4ea
+--accent-hover=#22467d
+--accent-ring=rgba(43,87,154,0.28)
+--accent-soft-hover=#dee8f4
+--accent-soft=#eef3f9
+--accent-text=#23477f
+--accent=#2b579a
+--backdrop=rgba(17,17,19,0.42)
+--bg-active=#e9ebee
+--bg-canvas=#efefef
+--bg-hover=#f2f3f5
+--bg-input=#fafafa
+--bg-subtle=#f7f7f8
+--bg-surface=#ffffff
+--border-strong=#cfd2d8
+--border-subtle=#ededf0
+--border=#e4e5e8
+--danger-bg=#fbf3f3
+--danger-border=#e6c6c6
+--danger-hover-bg=#f5e5e5
+--danger-hover-border=#d8a8a8
+--danger-solid=#a32f2f
+--danger=#9f2d2d
+--disabled-bg=#ebedf0
+--disabled-border=#e0e3e8
+--disabled-text=#7c828d
+--ink-solid-hover=#262626
+--ink-solid=#171717
+--ok-bg=#f0fdf4
+--ok-border=#bbf7d0
+--ok-dot=#16a34a
+--ok=#15803d
+--shadow-lg=0 18px 48px rgba(0,0,0,0.14)
+--shadow-md=0 8px 24px rgba(0,0,0,0.08)
+--shadow-sm=0 1px 2px rgba(0,0,0,0.05)
+--text-muted=#696d76
+--text-placeholder=#8a8f99
+--text-primary=#141414
+--text-secondary=#4a4d54
+--text=#141414
+--warn-bg=#fffbeb
+--warn-border=#fde68a
+--warn=#b45309
+accent-color=var(--accent)
+accent-color=var(--accent); background=var(--bg-subtle); color=var(--text-primary)
+background-image=radial-gradient(#d4d6dc 0.65px,transparent 0.65px)
+background-image=radial-gradient(#d4d6dc 0.65px,transparent 0.65px); background=var(--bg-canvas)
+background-image=url("data:image/svg+xml,%3Csvg width='12' height='12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m3 4.5 3 3 3-3' stroke='%23696d76' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"); background=var(--bg-input)
+background-image=url("data:image/svg+xml,%3Csvg width='12' height='12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m3 4.5 3 3 3-3' stroke='%23696d76' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"); background=var(--bg-input); border=var(--border); color=var(--text-secondary)
+background-image=url("data:image/svg+xml,%3Csvg width='12' height='12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m3 4.5 3 3 3-3' stroke='%23696d76' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"); background=var(--bg-surface)
+background=#171717
+background=#2b579a
+background=#771c1c; border=#661717; color=#ffffff
+background=#842424; border=#842424; color=#ffffff
+background=#8f2424; border=#7d1d1d; color=#ffffff
+background=#9ca3af
+background=#b8bcc4
+background=#b8bec9
+background=#b91c1c
+background=#d4d6dc
+background=#e1e4ea
+background=#e1ebf8; border=#8eb0dc; color=#173461
+background=#edf2f9; color=var(--accent-text)
+background=#eef3fa; border=#adc4e2; color=#1f447a
+background=#f3dbdb; border=#c98c8c; color=#771c1c
+background=#f9eaea; border=#d8a6a6; color=#8c2323
+background=#ffffff
+background=#ffffff; border=var(--accent-border); box-shadow=rgba(0,0,0,0.08); color=var(--accent-text)
+background=#ffffff; border=var(--border)
+background=#ffffff; border=var(--border); box-shadow=rgba(0,0,0,0.04)
+background=#ffffff; border=var(--border); box-shadow=rgba(0,0,0,0.06),rgba(0,0,0,0.06)
+background=#ffffff; border=var(--border); box-shadow=rgba(0,0,0,0.08)
+background=#ffffff; border=var(--border); box-shadow=rgba(0,0,0,0.16)
+background=#ffffff; border=var(--border); box-shadow=var(--shadow-lg)
+background=#ffffff; border=var(--border); box-shadow=var(--shadow-md)
+background=#ffffff; border=var(--border); box-shadow=var(--shadow-sm)
+background=#ffffff; border=var(--border); color=var(--text-secondary)
+background=#ffffff; border=var(--border-subtle); box-shadow=rgba(0,0,0,0.04)
+background=#ffffff; border=var(--danger-border); color=var(--danger)
+background=#ffffff; box-shadow=rgba(0,0,0,0.08)
+background=#ffffff; box-shadow=var(--shadow-sm)
+background=#ffffff; color=var(--text-primary)
+background=dynamic(batchColors[b.color%batchColors.length])
+background=repeating-linear-gradient(90deg,#d4d6dc 0,#d4d6dc 1px,transparent 1px,transparent 11px); opacity=0.6
+background=rgba(17,17,19,0.72); color=#ffffff
+background=rgba(20,20,20,0.16)
+background=rgba(20,20,20,0.3)
+background=rgba(239,239,239,0.88); color=var(--text-secondary)
+background=rgba(255,255,255,0.06); color=#ffffff
+background=rgba(255,255,255,0.1); color=#ffffff
+background=rgba(255,255,255,0.92)
+background=rgba(255,255,255,0.92); border=var(--border)
+background=transparent
+background=transparent; border=transparent; color=var(--text-muted)
+background=transparent; border=transparent; color=var(--text-primary)
+background=transparent; border=var(--border-subtle)
+background=transparent; color=var(--accent-text)
+background=transparent; color=var(--text-muted)
+background=transparent; color=var(--text-muted); opacity=0.45
+background=transparent; color=var(--text-primary)
+background=transparent; color=var(--text-secondary)
+background=transparent; color=var(--warn)
+background=var(--accent)
+background=var(--accent); border=#ffffff; box-shadow=rgba(43,87,154,0.35)
+background=var(--accent); border=#ffffff; box-shadow=rgba(43,87,154,0.35),rgba(20,20,20,0.14)
+background=var(--accent); border=var(--accent); box-shadow=var(--shadow-sm); color=#ffffff
+background=var(--accent); border=var(--accent); color=#ffffff
+background=var(--accent); box-shadow=var(--shadow-sm); color=#ffffff
+background=var(--accent-hover); border=var(--accent-hover)
+background=var(--accent-soft)
+background=var(--accent-soft); border=var(--accent); box-shadow=rgba(43,87,154,0.16)
+background=var(--accent-soft); border=var(--accent); color=var(--accent-text)
+background=var(--accent-soft); border=var(--accent-border)
+background=var(--accent-soft); border=var(--accent-border); color=var(--accent-hover)
+background=var(--accent-soft); border=var(--accent-border); color=var(--accent-text)
+background=var(--accent-soft); color=var(--accent-hover)
+background=var(--accent-soft); color=var(--accent-text)
+background=var(--accent-soft); color=var(--text-secondary)
+background=var(--backdrop)
+background=var(--bg-active); border=rgba(255,255,255,0.14); color=var(--text-muted)
+background=var(--bg-canvas)
+background=var(--bg-canvas); border=var(--border)
+background=var(--bg-hover)
+background=var(--bg-hover); border=var(--border-strong)
+background=var(--bg-hover); border=var(--border-strong); color=var(--text-primary)
+background=var(--bg-hover); color=var(--text-muted)
+background=var(--bg-hover); color=var(--text-primary)
+background=var(--bg-hover); color=var(--text-secondary)
+background=var(--bg-input)
+background=var(--bg-input) url("data:image/svg+xml,%3Csvg width='12' height='12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m3 4 3 3 3-3' stroke='%23696d76' fill='none'/%3E%3C/svg%3E") no-repeat right 8px center; border=var(--border); color=var(--text-secondary)
+background=var(--bg-input); border=var(--border)
+background=var(--bg-input); border=var(--border); box-shadow=rgba(0,0,0,0.08)
+background=var(--bg-input); border=var(--border); color=var(--text-muted)
+background=var(--bg-input); border=var(--border); color=var(--text-primary)
+background=var(--bg-input); border=var(--border); color=var(--text-secondary)
+background=var(--bg-input); border=var(--border-subtle)
+background=var(--bg-input); color=var(--text-muted)
+background=var(--bg-input); scrollbar-color=var(--border-strong) transparent
+background=var(--bg-subtle)
+background=var(--bg-subtle); border=transparent; color=var(--text-secondary)
+background=var(--bg-subtle); border=var(--border)
+background=var(--bg-subtle); border=var(--border); color=var(--text-muted)
+background=var(--bg-subtle); border=var(--border); color=var(--text-secondary)
+background=var(--bg-subtle); border=var(--border-strong)
+background=var(--bg-subtle); border=var(--border-strong); color=var(--text-primary)
+background=var(--bg-subtle); border=var(--border-subtle)
+background=var(--bg-subtle); border=var(--border-subtle); color=var(--text-muted)
+background=var(--bg-subtle); border=var(--border-subtle); color=var(--text-secondary)
+background=var(--bg-subtle); color=var(--text-muted)
+background=var(--bg-subtle); color=var(--text-secondary)
+background=var(--bg-surface)
+background=var(--bg-surface); border=var(--border)
+background=var(--bg-surface); border=var(--border); box-shadow=var(--shadow-lg); color=var(--text-primary)
+background=var(--bg-surface); border=var(--border); box-shadow=var(--shadow-md)
+background=var(--bg-surface); border=var(--border); color=var(--text-primary)
+background=var(--bg-surface); border=var(--border); color=var(--text-secondary)
+background=var(--bg-surface); border=var(--border-strong); color=var(--accent-text)
+background=var(--bg-surface); border=var(--border-strong); color=var(--text-muted)
+background=var(--bg-surface); border=var(--border-subtle)
+background=var(--bg-surface); border=var(--border-subtle); scrollbar-color=rgba(20,20,20,0.18) transparent
+background=var(--bg-surface); border=var(--danger-border); box-shadow=var(--shadow-md)
+background=var(--bg-surface); box-shadow=var(--shadow-sm); color=var(--text-primary)
+background=var(--bg-surface); scrollbar-color=rgba(20,20,20,0.18) transparent
+background=var(--border)
+background=var(--border-strong)
+background=var(--border-subtle)
+background=var(--danger); border=var(--danger); color=#ffffff
+background=var(--danger-bg); border=var(--danger-border); color=var(--danger)
+background=var(--danger-bg); color=var(--danger)
+background=var(--danger-hover-bg); border=var(--danger-hover-border)
+background=var(--danger-hover-bg); color=var(--danger)
+background=var(--danger-solid); color=#ffffff
+background=var(--disabled-bg); border=var(--disabled-border); color=var(--disabled-text); opacity=1
+background=var(--ink-solid); border=var(--ink-solid); color=#ffffff
+background=var(--ink-solid); box-shadow=var(--shadow-md); color=#ffffff
+background=var(--ink-solid); color=var(--text-muted)
+background=var(--ink-solid-hover); border=var(--ink-solid-hover)
+background=var(--ok-bg); border=#a7f3d0; color=var(--ok)
+background=var(--ok-bg); border=var(--ok-border); color=var(--ok)
+background=var(--ok-bg); color=var(--ok)
+background=var(--ok-dot)
+background=var(--text-muted)
+background=var(--text-primary)
+background=var(--warn)
+background=var(--warn-bg); border=var(--warn-border)
+background=var(--warn-bg); border=var(--warn-border); color=var(--warn)
+background=var(--warn-bg); color=var(--warn)
+border=#9ca3af
+border=transparent
+border=transparent; color=var(--text-secondary)
+border=var(--accent)
+border=var(--accent); box-shadow=var(--accent-ring)
+border=var(--accent); color=var(--accent-text)
+border=var(--accent); opacity=0.65
+border=var(--border)
+border=var(--border); box-shadow=var(--shadow-lg)
+border=var(--border); box-shadow=var(--shadow-md)
+border=var(--border-strong)
+border=var(--border-subtle)
+border=var(--border-subtle); color=var(--text-muted)
+box-shadow=rgba(0,0,0,0.06),rgba(0,0,0,0.05); outline-color=var(--border-strong)
+box-shadow=rgba(0,0,0,0.08)
+box-shadow=rgba(43,87,154,0.25)
+color=#23477f
+color=#e4e5e8
+color=#ffffff
+color=var(--accent-hover)
+color=var(--accent-text)
+color=var(--border-strong)
+color=var(--danger)
+color=var(--ok)
+color=var(--text)
+color=var(--text-muted)
+color=var(--text-placeholder)
+color=var(--text-primary)
+color=var(--text-secondary)
+color=var(--warn)
+fill-opacity=0.16; fill=currentColor
+fill-opacity=0.45; fill=#e9ebee; stroke=#cfd2d8
+fill=#15803d
+fill=#16a34a
+fill=#171717; stroke=#ffffff
+fill=#23477f
+fill=#23477f; stroke=#ffffff
+fill=#2b579a
+fill=#2b579a; stroke=#ffffff
+fill=#696d76
+fill=#825217
+fill=#825217; stroke=#ffffff
+fill=#92400e; stroke=#ffffff
+fill=#b91c1c
+fill=#b91c1c; stroke=#ffffff
+fill=#dc2626
+fill=#ffffff
+fill=#ffffff; stroke=#2b579a
+fill=#ffffff; stroke=#4a4d54
+fill=#ffffff; stroke=#cfd2d8
+fill=currentColor
+fill=dynamic(color); stroke=#ffffff
+fill=dynamic(color); stroke=#ffffff; stroke=dynamic(color)
+fill=rgba(0,0,0,0.55)
+fill=rgba(43,87,154,0.10); stroke=#2b579a
+fill=rgba(43,87,154,0.16); stroke=#2b579a
+fill=rgba(43,87,154,0.18); stroke=#2b579a
+fill=transparent
+fill=transparent; stroke=#2b579a
+fill=transparent; stroke=#2b579a; stroke=#dc2626
+fill=transparent; stroke=#ffffff
+literal=#b45309
+opacity=0.18
+opacity=0.3
+opacity=0.34
+opacity=0.35
+opacity=0.35; opacity=1
+opacity=0.42
+opacity=0.45
+opacity=0.45; opacity=1
+opacity=0.5
+opacity=0.55
+opacity=0.65
+opacity=0.65; stroke=#dc2626
+opacity=1
+outline=var(--accent-ring)
+outline=var(--border-strong)
+palette=#0f766e; palette=#171717; palette=#2b579a; palette=#525252; palette=#b45309; palette=#dc2626
+scrollbar-color=rgba(20,20,20,0.18) transparent
+scrollbar-color=var(--border-strong) transparent
+stroke=#141414
+stroke=#159875; stroke=#171717; stroke=#2b579a; stroke=dynamic(strokeColor?.(visible,i))
+stroke=#16a34a
+stroke=#171717
+stroke=#23477f
+stroke=#2b579a
+stroke=#4a73b1
+stroke=#696d76
+stroke=#9ca3af
+stroke=#a36d22
+stroke=#b91c1c
+stroke=#c8cdd5
+stroke=#cfd2d8
+stroke=#d4d6dc
+stroke=#dc2626
+stroke=#e4e5e8
+stroke=#ffffff
+stroke=currentColor
+stroke=transparent
+stroke=var(--accent)
+stroke=var(--accent-hover)

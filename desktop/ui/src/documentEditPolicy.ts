@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-export interface DocumentEditState {
+interface DocumentEditState {
   jobLocked: boolean;
   positioning: boolean;
   recovering: boolean;

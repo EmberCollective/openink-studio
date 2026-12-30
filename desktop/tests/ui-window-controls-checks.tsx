@@ -22,13 +22,13 @@ export async function run() {
   const errors: string[] = [];
   function Harness() {
     const [value, setValue] = useState(0);
-    const files = useProjectFiles({ snapshot: { current_page: value } as Project, path: "", onPath: () => {}, blocked: false, desktop: true,
+    const files = useProjectFiles({ snapshot: { current_page: value, pages: [{ document: { strokes: [[{ x: 0, y: 0 }, { x: 1, y: 1 }]] }, background: null }] } as Project, path: "", onPath: () => {}, blocked: false, desktop: true,
       onSave: async () => {}, onOpen: async () => {}, onNew: async () => {}, onMessage: message => errors.push(message) });
     return <><div id="drag" onMouseDown={event => dragWindow(event, true, message => errors.push(message))}><button id="nested">Menu</button></div>
       <button onClick={() => setValue(1)}>Edit</button><WindowControls desktop onError={message => errors.push(message)} />{files.confirmation}</>;
   }
   const root = createRoot(document.getElementById("root")!);
-  const click = async (name: string) => { const button = [...document.querySelectorAll("button")].find(b => b.textContent === name || b.getAttribute("aria-label") === name); assert.ok(button, name); await act(async () => button.click()); };
+  const click = async (name: string) => { const button = [...document.querySelectorAll("button")].find(b => b.textContent === name || b.getAttribute("aria-label") === name); assert.ok(button, name); await act(async () => { button.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })); button.click(); }); };
   try {
     await act(async () => root.render(<Harness />));
     await click("最小化窗口"); assert.equal(minimized, 1);

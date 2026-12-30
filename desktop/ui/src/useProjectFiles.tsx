@@ -26,7 +26,7 @@ export function useProjectFiles({ snapshot, path, onPath, blocked, closeBlocked 
   const [prompt, setPrompt] = useState(false), [recent, setRecent] = useState(recentProjects);
   const [closingPrompt, setClosingPrompt] = useState(false);
   const choice = useRef<((choice: Choice) => void) | null>(null);
-  const operation = useRef(false), settleTimer = useRef<number | null>(null);
+  const operation = useRef(false);
   const current = useRef({ snapshot, key, path, blocked, closeBlocked, closeWarning, onSave, onOpen, onNew, onMessage });
   current.current = { snapshot, key, path, blocked, closeBlocked, closeWarning, onSave, onOpen, onNew, onMessage };
   // 打开工程后，字体回填、校准面板回写、背景补渲染等异步更新会在“基线落定”
@@ -41,13 +41,12 @@ export function useProjectFiles({ snapshot, path, onPath, blocked, closeBlocked 
   function disarm() { armedRef.current = false; setArmed(false); }
   useEffect(() => () => {
     choice.current?.("cancel");
-    if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
   }, []);
   useEffect(() => {
     const arm = () => {
       if (armedRef.current) return;
       armedRef.current = true;
-      // 把加载阶段积累的异步差异一次性吸收进基线，避免它被当成用户改动。
+      // 首次输入前吸收加载期差异。输入后不能再用延时回调覆盖用户刚做的编辑。
       setClean(current.current.key);
       setArmed(true);
     };
@@ -60,24 +59,6 @@ export function useProjectFiles({ snapshot, path, onPath, blocked, closeBlocked 
       window.removeEventListener("drop", arm, true);
     };
   }, []);
-  // 启动期本身就在变：字体默认值、模板列表、最近工程都会改快照。
-  // 这些不是用户改动，一并按“稳定后落记干净”处理。
-  useEffect(() => { settleClean(); }, []);
-  // 恢复工程会连续触发多轮状态更新（校准面板回填、批次选中、背景补渲染等）。
-  // 只在第一轮就把快照记为“干净”，后面几轮又会把工程标成未保存，于是刚存完
-  // 再打开仍会弹保存提示。这里等快照连续几拍不再变化，再落记为干净。
-  function settleClean() {
-    disarm();
-    if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
-    let last = "", stable = 0;
-    const tick = () => {
-      const value = current.current.key;
-      if (value === last) stable += 1; else { last = value; stable = 0; }
-      setClean(value);
-      settleTimer.current = stable >= 3 ? null : window.setTimeout(tick, 60);
-    };
-    tick();
-  }
   // 空白工程没有可保存的内容：既不该拦路询问，也不该让“保存并继续”
   // 用一个空工程覆盖掉已有的工程文件。
   function hasContent(project: Project) {
@@ -125,11 +106,11 @@ export function useProjectFiles({ snapshot, path, onPath, blocked, closeBlocked 
     const value = selected || await open({ multiple: false, filters: [{ name: "OpenInk / 旧版工程包", extensions: ["inkproj", "kjoy"] }] });
     if (typeof value !== "string" || !await guard() || current.current.blocked) return;
     await current.current.onOpen(value);
-    onPath(value); setNativeProjectTitle(value); remember(value); settleClean();
+    onPath(value); setNativeProjectTitle(value); remember(value); disarm();
   });
   const newProject = () => run(async () => {
     if (!await guard() || current.current.blocked) return;
-    await current.current.onNew(); onPath(""); setNativeProjectTitle(""); settleClean();
+    await current.current.onNew(); onPath(""); setNativeProjectTitle(""); disarm();
   });
   const close = useRef(async () => {});
   close.current = async () => {

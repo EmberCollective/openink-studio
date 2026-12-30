@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyWritingAdvance, inkCanvas, inkWritingMetrics, newInkPackage, newInkVariant, normalizeGlyphCharacter, previewInkText, replaceVariant, variantError } from "./inkfont.ts";
+import { applyWritingAdvance, inkCanvas, inkWritingMetrics, newInkVariant, normalizeGlyphCharacter, previewInkText, variantError } from "./inkfont.ts";
 
 const glyph = (character, x = 1) => ({ ...newInkVariant(character), strokes: [[{ x, y: 1 }, { x: x + 1, y: 2 }]] });
 test("ellipsis input collapses to a single … character", () => {
@@ -45,24 +45,20 @@ test("writing metrics retain left bearing, em height and punctuation size withou
   assert.deepEqual(inkWritingMetrics({ ...letter, strokes: [[{ x: -2, y: 3 }, { x: 8, y: 7 }]] }), { x: -2, width: 10, height: 20 });
   assert.deepEqual(inkWritingMetrics({ ...letter, strokes: [[{ x: 0, y: 3 }, { x: 0, y: 7 }]] }), { x: 0, width: 2, height: 20 });
 });
-test("save edits one identity, retaining same-character variants and allowing remapping", () => {
-  const a = glyph("字"), b = glyph("字", 5), pack = { ...newInkPackage("测试"), variants: [a, b] };
-  const next = replaceVariant(pack, { ...a, character: "永" });
-  assert.equal(next.variants.length, 2);
-  assert.equal(next.variants[0].character, "永");
-  assert.deepEqual(next.variants[1], b);
-  assert.equal(pack.variants[0].character, "字");
-  assert.equal(replaceVariant(pack, glyph("字")).variants.length, 3);
-});
-test("random selection occurs per occurrence and freezes chosen geometry", () => {
-  const a = glyph("字"), b = glyph("字", 5), pack = { ...newInkPackage("测试"), variants: [a, b] };
+test("preview draws per occurrence and only requests distinct present writings", async () => {
+  const a = glyph("字"), b = glyph("字", 5);
+  const pack = { characters: ["字"], variant_counts: [2] };
   const sequence = [0, .99, 0, .5];
-  const result = previewInkText(pack, "字字字缺", () => sequence.shift());
+  const result = await previewInkText(pack, "字字字缺", () => sequence.shift(), async (source, requests) => {
+    assert.equal(source, pack);
+    assert.deepEqual(requests, [["字", 0], ["字", 1]]);
+    return structuredClone([a, b]);
+  });
   assert.deepEqual(result.map(v => v.variant?.id), [a.id, b.id, a.id, undefined]);
   assert.deepEqual(result.map(v => v.ordinal), [1, 2, 1, 1]);
   a.strokes[0][0].x = 900;
   assert.equal(result[0].variant.strokes[0][0].x, 1);
-  pack.variants.length = 0;
+  pack.characters.length = 0;
   assert.equal(result[1].variant.id, b.id);
 });
 test("empty, whitespace, multiple characters and malformed strokes cannot save", () => {

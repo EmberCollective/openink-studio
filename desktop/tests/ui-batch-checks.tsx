@@ -67,8 +67,8 @@ export async function batchChecks() {
     assert.notEqual(planningColors[0], planningColors[1]);
     await click("属性");
     assert.deepEqual(colors(), planningColors, "Properties retains batch colors while assigning content");
-    await click("设备控制");
-    assert.deepEqual(colors(), ["#2563eb", "#2563eb", "#2563eb"]);
+    await click("控制");
+    assert.deepEqual(colors(), ["#2b579a", "#2b579a", "#2b579a"]);
     await act(async () => document.querySelector<HTMLButtonElement>(".task-batch-summary")!.click());
     assert.ok(document.querySelector('.batch-item[aria-pressed="true"]'), "Task summary opens current batch in planning");
     assert.deepEqual(colors(), planningColors);
@@ -90,7 +90,8 @@ export async function batchChecks() {
     events.push({ type: "job_started" }, { type: "paused", paused: true }); await poll();
     await click("属性");
     assert.equal(assignment().disabled, true, "Paused task locks property batch assignment");
-    await click("继续");
+    assert.ok(button("继续书写").matches(".workbench-action.primary"));
+    await click("继续书写");
     events.push({ type: "paused", paused: false }, { type: "completed" }, { type: "status", status: { state: "Idle", position: [0, 0, 0], wco: [0, 0, 0] } }); await poll();
     assert.equal(runs().length, 1, "Completion does not enqueue next batch");
     assert.match(document.querySelector(".task-batch-summary")!.textContent!, /1 \/ 2/);

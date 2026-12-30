@@ -1,12 +1,24 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import assert from "node:assert/strict";
-import { RegistrationPanel, type RegistrationSetup } from "../ui/src/RegistrationPanel";
+import {
+  RegistrationPrimaryButton, RegistrationSettingsPanel, useRegistrationController,
+  type RegistrationProps, type RegistrationSetup,
+} from "../ui/src/RegistrationPanel";
 import { canvasToMachine, mapMachineCoordinates, validRegistrationPoints, type Registration } from "../ui/src/coordinateGeometry";
 import { writableArea } from "../ui/src/writableArea";
 import { createRoutePlanner, type RouteRequest } from "../ui/src/useRoutePlan";
 import { calibratedRouteComparison, measureRoute } from "../ui/src/routeMetrics";
 import type { RouteVariant } from "../ui/src/RouteComparison";
+
+function RegistrationHarness(props: RegistrationProps) {
+  const controller = useRegistrationController(props);
+  return <>
+    <RegistrationSettingsPanel controller={controller} calibrated={false} automaticOrigin={false}
+      connected onStartCalibration={() => {}} />
+    <RegistrationPrimaryButton controller={controller} />
+  </>;
+}
 
 export async function threePointChecks() {
   const documentFixture = { name: "metric", width_mm: 210, height_mm: 297, strokes: [[{ x: 0, y: 0 }, { x: 10, y: 0 }], [{ x: 10, y: 10 }, { x: 10, y: 20 }]] };
@@ -37,7 +49,7 @@ export async function threePointChecks() {
   let version = 0, captured = 0, session = 0, positioning = false, ready = true, locked = false, complete = 0, switched = 0;
   let setup: RegistrationSetup | undefined, shown: number[][] | null = null;
   const render = async () => {
-    await act(async () => root.render(<RegistrationPanel width={210} height={297} travelFeed={2500} origin={null} registration={registration}
+    await act(async () => root.render(<RegistrationHarness width={210} height={297} travelFeed={2500} origin={null} registration={registration}
       ready={ready} positioning={positioning} calibrationVersion={version} secondPointVersion={captured} sessionVersion={session}
       onCommand={async command => { commands.push(command); return true; }} onLock={value => { locked = value; }}
       onSetupChange={value => { setup = value; }} onPointsChange={value => { shown = value; }} onComplete={() => { complete++; }} onPositioningStarted={() => { switched++; }} />));

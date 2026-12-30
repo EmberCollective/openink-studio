@@ -8,13 +8,20 @@ use crate::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
+    collections::{hash_map::Entry, HashMap},
     path::{Path, PathBuf},
     sync::Mutex,
 };
 
 pub struct Backend {
     device: Mutex<DeviceService>,
+}
+
+/// Keep filesystem and CPU work off both the webview and async executor.
+pub(crate) async fn blocking<T: Send + 'static>(
+    task: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(task).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -28,7 +35,7 @@ pub async fn compare_routes(
     deduplicate: Option<bool>,
     trajectory_enabled: Option<bool>,
 ) -> Result<crate::route_compare::Comparison, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         crate::route_compare::compare_with_options(
             job,
             start,
@@ -41,9 +48,7 @@ pub async fn compare_routes(
                 trajectory_enabled: trajectory_enabled.unwrap_or(true),
             },
         )
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -53,11 +58,9 @@ pub async fn optimize_document(
     allow_reverse: bool,
     travel_feed_mm_min: f64,
 ) -> Result<crate::route_opt::OptimizationResult, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         crate::route_opt::optimize(&document, start, allow_reverse, travel_feed_mm_min)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
 }
 impl Backend {
     pub fn new() -> Self {
@@ -233,20 +236,16 @@ pub fn default_import_options() -> ImportOptions {
 }
 #[tauri::command(rename_all = "snake_case")]
 pub async fn import_document(path: String, options: ImportOptions) -> Result<Document, String> {
-    tauri::async_runtime::spawn_blocking(move || import::import_file(Path::new(&path), &options))
-        .await
-        .map_err(|e| e.to_string())?
+    blocking(move || import::import_file(Path::new(&path), &options)).await
 }
 #[tauri::command(rename_all = "snake_case")]
 pub async fn import_comparison(
     path: String,
     options: ImportOptions,
 ) -> Result<Vec<import::ComparisonVariant>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         import::preview_variants(Path::new(&path), &options)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
 }
 
 #[tauri::command]
@@ -265,9 +264,7 @@ fn legacy_store() -> Result<PathBuf, String> {
 #[cfg(feature = "private-gfont")]
 #[tauri::command]
 pub async fn list_legacy_fonts() -> Result<Vec<crate::legacy_font::FontSummary>, String> {
-    tauri::async_runtime::spawn_blocking(|| Ok(crate::legacy_font::discover(&[legacy_store()?])))
-        .await
-        .map_err(|e| e.to_string())?
+    blocking(|| Ok(crate::legacy_font::discover(&[legacy_store()?]))).await
 }
 
 #[cfg(feature = "private-gfont")]
@@ -286,8 +283,7 @@ pub(crate) fn delete_stored_legacy_font(store: &Path, path: &Path) -> Result<(),
 #[cfg(feature = "private-gfont")]
 #[tauri::command(rename_all = "snake_case")]
 pub async fn delete_legacy_font(path: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || delete_stored_legacy_font(&legacy_store()?, Path::new(&path)))
-        .await.map_err(|e| e.to_string())?
+    blocking(move || delete_stored_legacy_font(&legacy_store()?, Path::new(&path))).await
 }
 
 #[cfg(feature = "private-gfont")]
@@ -295,7 +291,7 @@ pub async fn delete_legacy_font(path: String) -> Result<(), String> {
 pub async fn import_legacy_fonts(
     paths: Vec<String>,
 ) -> Result<Vec<crate::legacy_font::FontSummary>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         use std::io::Write;
         let store = legacy_store()?;
         // Validate every original font completely before adding any to the library.
@@ -352,9 +348,7 @@ pub async fn import_legacy_fonts(
             }
         }
         Ok(imported)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
 }
 
 #[cfg(feature = "private-gfont")]
@@ -364,11 +358,9 @@ pub async fn legacy_font_document(
     text: String,
     options: crate::legacy_font::ComposeOptions,
 ) -> Result<crate::legacy_font::Composition, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         crate::legacy_font::compose(&selections, &text, &options)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -376,21 +368,17 @@ pub async fn pdf_background_page(
     path: String,
     page: usize,
 ) -> Result<import::PdfBackgroundPage, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         import::pdf_background_page(Path::new(&path), page)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn pdf_page_count(path: String, python_path: Option<String>) -> Result<usize, String> {
-    tauri::async_runtime::spawn_blocking(move || match python_path {
+    blocking(move || match python_path {
         Some(python) => import::pdf_page_count_with_python(Path::new(&path), Path::new(&python)),
         None => import::pdf_page_count(Path::new(&path)),
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
 }
 
 fn layout_font(
@@ -425,7 +413,13 @@ fn layout_font(
     if pitch < size {
         return Err("行高小于字号，请减少行数或字号".into());
     }
-    let mut glyphs: HashMap<char, Document> = HashMap::new();
+    if text.trim().is_empty() {
+        return Err("没有可书写文字".into());
+    }
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let font = import::RegularFont::parse(path, &bytes)?;
+    struct InkBounds { x: f64, y: f64, width: f64, height: f64 }
+    let mut glyphs = HashMap::new();
     let mut strokes = vec![];
     let mut x = 0.;
     let mut row = 0;
@@ -449,46 +443,29 @@ fn layout_font(
         if ch.is_ascii() && word.is_none() {
             word = Some(WordState { start: index, x, row, strokes: strokes.len() });
         }
-        if !glyphs.contains_key(&ch) {
-            let s = ch.to_string();
-            let glyph = if centerline {
-                import::font_text_centerline(path, &s, size, options)
-            } else {
-                import::font_text(path, &s, size)
-            }?;
-            glyphs.insert(ch, glyph);
-        }
-        let glyph = &glyphs[&ch];
-        let minx = glyph
-            .strokes
-            .iter()
-            .flatten()
-            .map(|p| p.x)
-            .fold(f64::INFINITY, f64::min);
-        let maxx = glyph
-            .strokes
-            .iter()
-            .flatten()
-            .map(|p| p.x)
-            .fold(f64::NEG_INFINITY, f64::max);
-        let miny = glyph
-            .strokes
-            .iter()
-            .flatten()
-            .map(|p| p.y)
-            .fold(f64::INFINITY, f64::min);
-        let maxy = glyph
-            .strokes
-            .iter()
-            .flatten()
-            .map(|p| p.y)
-            .fold(f64::NEG_INFINITY, f64::max);
-        let ink_width = maxx - minx;
-        if ink_width > width {
+        // Bounds depend only on the rendered glyph, not on its placement or jitter.
+        let (glyph, ink) = match glyphs.entry(ch) {
+            Entry::Occupied(e) => e.into_mut(),
+            Entry::Vacant(e) => {
+                let glyph = font.render(&ch.to_string(), size, centerline, options, false)?;
+                let (mut minx, mut miny) = (f64::INFINITY, f64::INFINITY);
+                let (mut maxx, mut maxy) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+                for p in glyph.strokes.iter().flatten() {
+                    minx = minx.min(p.x);
+                    miny = miny.min(p.y);
+                    maxx = maxx.max(p.x);
+                    maxy = maxy.max(p.y);
+                }
+                e.insert((glyph, InkBounds {
+                    x: minx, y: miny, width: maxx - minx, height: maxy - miny,
+                }))
+            }
+        };
+        if ink.width > width {
             return Err(format!("字符 {ch} 宽度超过可写区域"));
         }
         let mut rewound = false;
-        if x + ink_width > width {
+        if x + ink.width > width {
             let can_move = word.as_ref().is_some_and(|w| w.start < index && w.x > 1e-7 && !moved.contains(&w.start));
             if can_move {
                 let w = word.take().unwrap();
@@ -502,7 +479,7 @@ fn layout_font(
             }
         }
         if rewound { continue; }
-        if row >= rows || row as f64 * pitch + (maxy - miny) > height {
+        if row >= rows || row as f64 * pitch + ink.height > height {
             return Err("文字超出当前模板，请调整字号、行数或页尺寸".into());
         }
         let first_stroke = strokes.len();
@@ -511,14 +488,14 @@ fn layout_font(
                 stroke
                     .iter()
                     .map(|p| crate::model::Point {
-                        x: x + p.x - minx,
-                        y: row as f64 * pitch + p.y - miny,
+                        x: x + p.x - ink.x,
+                        y: row as f64 * pitch + p.y - ink.y,
                     })
                     .collect(),
             );
         }
         jitter.apply(&mut strokes[first_stroke..]);
-        x += glyph.width_mm.max(ink_width) + spacing;
+        x += glyph.width_mm.max(ink.width) + spacing;
         if !ch.is_ascii() { word = None; }
         index += 1;
     }
@@ -551,7 +528,7 @@ pub async fn font_document(
     jitter: Option<TextJitter>,
     space_mm: Option<f64>,
 ) -> Result<Document, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         layout_font(
             Path::new(&path),
             &text,
@@ -565,19 +542,34 @@ pub async fn font_document(
             &options,
             jitter.unwrap_or_default(),
         )
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
 }
 #[tauri::command(rename_all = "snake_case")]
-pub fn generate_gcode(
+pub async fn generate_gcode(
     job: Job,
     relative: bool,
     origin: Option<[f64; 2]>,
     registration: Option<crate::positioning::Registration>,
     swap_xy: Option<bool>,
 ) -> Result<String, String> {
-    let wire_code = |lines: Vec<String>| lines.iter().map(|line| device::map_xy_axes(line, swap_xy.unwrap_or(false))).collect::<Vec<_>>().join("\n");
+    blocking(move || render_gcode(job, relative, origin, registration, swap_xy)).await
+}
+
+fn render_gcode(
+    job: Job,
+    relative: bool,
+    origin: Option<[f64; 2]>,
+    registration: Option<crate::positioning::Registration>,
+    swap_xy: Option<bool>,
+) -> Result<String, String> {
+    let wire_code = |mut lines: Vec<String>| {
+        if swap_xy.unwrap_or(false) {
+            for line in &mut lines {
+                *line = device::map_xy_axes(line, true);
+            }
+        }
+        lines.join("\n")
+    };
     if let Some(origin) = origin {
         if relative {
             return Err("Canvas positioning uses absolute G54 coordinates, not relative first-point placement".into());
@@ -603,85 +595,115 @@ pub fn generate_gcode(
     Ok(format!("; {label}\n{}\n", wire_code(lines)))
 }
 #[tauri::command(rename_all = "snake_case")]
-pub fn export_gcode(path: String, job: Job, origin: Option<[f64; 2]>, registration: Option<crate::positioning::Registration>, swap_xy: Option<bool>) -> Result<(), String> {
-    std::fs::write(path, generate_gcode(job, origin.is_none(), origin, registration, swap_xy)?).map_err(|e| e.to_string())
+pub async fn export_gcode(
+    path: String,
+    job: Job,
+    origin: Option<[f64; 2]>,
+    registration: Option<crate::positioning::Registration>,
+    swap_xy: Option<bool>,
+) -> Result<(), String> {
+    blocking(move || {
+        let code = render_gcode(job, origin.is_none(), origin, registration, swap_xy)?;
+        std::fs::write(path, code).map_err(|e| e.to_string())
+    }).await
 }
+
 #[tauri::command(rename_all = "snake_case")]
-pub fn export_document(path: String, document: Document, format: String) -> Result<(), String> {
-    match format.as_str() {
+pub async fn export_document(path: String, document: Document, format: String) -> Result<(), String> {
+    blocking(move || match format.as_str() {
         "svg" => import::export_svg(&document, Path::new(&path)),
         "json" => import::export_json(&document, Path::new(&path)),
         _ => Err("支持SVG或开放JSON".into()),
-    }
+    }).await
 }
-#[tauri::command]
-pub fn list_templates() -> Result<Vec<Template>, String> {
-    TemplateStore::new().list()
-}
-#[tauri::command(rename_all = "snake_case")]
-pub fn save_template(template: Template) -> Result<(), String> {
-    TemplateStore::new().save(&template)
-}
-#[tauri::command(rename_all = "snake_case")]
-pub fn delete_template(id: String) -> Result<(), String> {
-    TemplateStore::new().delete(&id)
-}
-#[tauri::command(rename_all = "snake_case")]
-pub fn import_template(path: String) -> Result<Template, String> {
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    let mut template: Template = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-    if template.id.starts_with("builtin-") {
-        template.id = format!("imported-{}", template.id)
-    }
-    TemplateStore::new().save(&template)?;
-    Ok(template)
-}
-#[tauri::command(rename_all = "snake_case")]
-pub fn export_template(path: String, template: Template) -> Result<(), String> {
-    std::fs::write(
-        path,
-        serde_json::to_vec_pretty(&template).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())
-}
-/// 字体规则库单独导出为 JSON，供跨工程备份与复用。
-#[tauri::command(rename_all = "snake_case")]
-pub fn export_font_rules(path: String, library: Value) -> Result<(), String> {
-    std::fs::write(
-        path,
-        serde_json::to_vec_pretty(&library).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())
-}
-/// 读取字体规则库 JSON；同时兼容工程提取出来的 { library: ... } 包装格式。
-#[tauri::command(rename_all = "snake_case")]
-pub fn import_font_rules(path: String) -> Result<Value, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("无法读取字体规则文件：{e}"))?;
-    let mut value: Value = serde_json::from_slice(&bytes)
-        .map_err(|e| format!("字体规则文件不是有效的 JSON：{e}"))?;
-    if let Some(inner) = value.get("library").cloned() {
-        value = inner;
-    }
-    Ok(value)
-}
-#[tauri::command]
-pub fn list_fonts() -> Vec<Value> {
-    let base = std::env::var_os("WINDIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| "C:/Windows".into())
-        .join("Fonts");
-    let Ok(entries) = std::fs::read_dir(base) else {
-        return vec![];
-    };
-    let mut fonts:Vec<_>=entries.filter_map(Result::ok).map(|e|e.path()).filter(|p|matches!(p.extension().and_then(|e|e.to_str()).map(str::to_ascii_lowercase).as_deref(),Some("ttf"|"otf"|"ttc")))
-        .map(|p|json!({"name":p.file_stem().unwrap_or_default().to_string_lossy(),"path":p.to_string_lossy()})).collect();
-    fonts.sort_by_key(|f| f["name"].as_str().unwrap_or("").to_string());
-    fonts
+
+// Concurrent template reads must not observe a partially written JSON file.
+async fn with_templates<T: Send + 'static>(
+    task: impl FnOnce(&TemplateStore) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    blocking(move || {
+        let _guard = LOCK.lock().map_err(|e| e.to_string())?;
+        task(&TemplateStore::new())
+    }).await
 }
 
 #[tauri::command]
-pub fn list_glyph_fonts() -> Result<Vec<crate::glyphs::GlyphFontSummary>, String> {
-    crate::glyphs::list_fonts()
+pub async fn list_templates() -> Result<Vec<Template>, String> {
+    with_templates(TemplateStore::list).await
+}
+#[tauri::command(rename_all = "snake_case")]
+pub async fn save_template(template: Template) -> Result<(), String> {
+    with_templates(move |store| store.save(&template)).await
+}
+#[tauri::command(rename_all = "snake_case")]
+pub async fn delete_template(id: String) -> Result<(), String> {
+    with_templates(move |store| store.delete(&id)).await
+}
+#[tauri::command(rename_all = "snake_case")]
+pub async fn import_template(path: String) -> Result<Template, String> {
+    with_templates(move |store| {
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let mut template: Template = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        if template.id.starts_with("builtin-") {
+            template.id = format!("imported-{}", template.id)
+        }
+        store.save(&template)?;
+        Ok(template)
+    }).await
+}
+
+async fn write_json(path: String, value: impl serde::Serialize + Send + 'static) -> Result<(), String> {
+    blocking(move || {
+        let bytes = serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?;
+        std::fs::write(path, bytes).map_err(|e| e.to_string())
+    }).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn export_template(path: String, template: Template) -> Result<(), String> {
+    write_json(path, template).await
+}
+/// 字体规则库单独导出为 JSON，供跨工程备份与复用。
+#[tauri::command(rename_all = "snake_case")]
+pub async fn export_font_rules(path: String, library: Value) -> Result<(), String> {
+    write_json(path, library).await
+}
+/// 读取字体规则库 JSON；同时兼容工程提取出来的 { library: ... } 包装格式。
+#[tauri::command(rename_all = "snake_case")]
+pub async fn import_font_rules(path: String) -> Result<Value, String> {
+    blocking(move || {
+        let bytes = std::fs::read(path).map_err(|e| format!("无法读取字体规则文件：{e}"))?;
+        let mut value: Value = serde_json::from_slice(&bytes)
+            .map_err(|e| format!("字体规则文件不是有效的 JSON：{e}"))?;
+        Ok(value.get_mut("library").map(Value::take).unwrap_or(value))
+    }).await
+}
+
+#[tauri::command]
+pub async fn list_fonts() -> Result<Vec<Value>, String> {
+    blocking(|| {
+        let base = std::env::var_os("WINDIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| "C:/Windows".into())
+            .join("Fonts");
+        let Ok(entries) = std::fs::read_dir(base) else {
+            return Ok(vec![]);
+        };
+        let mut fonts: Vec<_> = entries.filter_map(Result::ok).map(|e| e.path())
+            .filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|ext| {
+                ["ttf", "otf", "ttc"].iter().any(|e| ext.eq_ignore_ascii_case(e))
+            }))
+            .map(|p| json!({"name":p.file_stem().unwrap_or_default().to_string_lossy(),"path":p.to_string_lossy()}))
+            .collect();
+        fonts.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+        Ok(fonts)
+    }).await
+}
+
+#[tauri::command]
+pub async fn list_glyph_fonts() -> Result<Vec<crate::glyphs::GlyphFontSummary>, String> {
+    blocking(crate::glyphs::list_fonts).await
 }
 #[tauri::command(rename_all = "snake_case")]
 pub async fn save_glyph(
@@ -690,11 +712,9 @@ pub async fn save_glyph(
     document: Document,
     window: [f64; 4],
 ) -> Result<crate::glyphs::GlyphFontSummary, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         crate::glyphs::save_glyph(library_name, character, document, window)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
 }
 #[tauri::command(rename_all = "snake_case")]
 pub async fn glyph_font_document(
@@ -710,7 +730,7 @@ pub async fn glyph_font_document(
     stroke_variation: Option<f64>,
     stroke_tip: Option<crate::stroke_tip::TipSettings>,
 ) -> Result<crate::model::TextDocument, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         crate::glyphs::compose_jittered_space_groups(
             Path::new(&path),
             &text,
@@ -724,15 +744,20 @@ pub async fn glyph_font_document(
             stroke_variation,
             stroke_tip,
         )
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
     .map(|(document, groups)| crate::model::TextDocument { document, groups })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tauri::async_runtime::block_on;
+
+    const IPC_ORIGIN: &str = if cfg!(any(windows, target_os = "android")) {
+        "http://tauri.localhost"
+    } else {
+        "tauri://localhost"
+    };
 
     #[test]
     fn font_rules_export_import_round_trip_accepts_project_backup_wrappers() {
@@ -741,12 +766,12 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let library = json!({"rules":[{"id":"r1","name":"规则","general":{"vertical":[0,0]},"overrides":[],"first_offset":[0,0],"wave_amplitude":[0,0],"wave_length":[20,20]}],"selected":"r1"});
         let plain = dir.join("rules.json");
-        export_font_rules(plain.to_string_lossy().into_owned(), library.clone()).unwrap();
-        assert_eq!(import_font_rules(plain.to_string_lossy().into_owned()).unwrap(), library);
+        block_on(export_font_rules(plain.to_string_lossy().into_owned(), library.clone())).unwrap();
+        assert_eq!(block_on(import_font_rules(plain.to_string_lossy().into_owned())).unwrap(), library);
         let wrapped = dir.join("backup.json");
         std::fs::write(&wrapped, serde_json::to_vec(&json!({"source_project":"a.inkproj","saved_at":"2026-11-14","library":library})).unwrap()).unwrap();
-        assert_eq!(import_font_rules(wrapped.to_string_lossy().into_owned()).unwrap(), library);
-        assert!(import_font_rules(dir.join("missing.json").to_string_lossy().into_owned()).is_err());
+        assert_eq!(block_on(import_font_rules(wrapped.to_string_lossy().into_owned())).unwrap(), library);
+        assert!(block_on(import_font_rules(dir.join("missing.json").to_string_lossy().into_owned())).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -760,7 +785,7 @@ mod tests {
             .build()
             .unwrap();
         let response=tauri::test::get_ipc_response(&webview,tauri::webview::InvokeRequest {
-            cmd:"compare_routes".into(),callback:tauri::ipc::CallbackFn(0),error:tauri::ipc::CallbackFn(1),url:"http://tauri.localhost".parse().unwrap(),
+            cmd:"compare_routes".into(),callback:tauri::ipc::CallbackFn(0),error:tauri::ipc::CallbackFn(1),url:IPC_ORIGIN.parse().unwrap(),
             body:tauri::ipc::InvokeBody::Json(json!({"job":{"document":{"name":"test","width_mm":100.,"height_mm":100.,"strokes":[[{"x":0.,"y":0.},{"x":10.,"y":0.}]]},"feed":1500.,"travel_feed":2500.,"z_feed":300.,"z_down":10.},"start":null,"allow_reverse":false,"official_baseline":true,"stroke_owners":[],"max_gap_mm":0.3,"deduplicate":true,"trajectory_enabled":false})),
             headers:Default::default(),invoke_key:tauri::test::INVOKE_KEY.into()
         }).unwrap().deserialize::<Value>().unwrap();
@@ -789,7 +814,7 @@ mod tests {
                     cmd: "optimize_document".into(),
                     callback: tauri::ipc::CallbackFn(0),
                     error: tauri::ipc::CallbackFn(1),
-                    url: "http://tauri.localhost".parse().unwrap(),
+                    url: IPC_ORIGIN.parse().unwrap(),
                     body: tauri::ipc::InvokeBody::Json(body),
                     headers: Default::default(),
                     invoke_key: tauri::test::INVOKE_KEY.into(),
@@ -846,23 +871,23 @@ mod tests {
             z_feed: 300.,
             z_down: 4.,
         };
-        let code = generate_gcode(job.clone(), false, Some([10., 10.]), None, None).unwrap();
+        let code = block_on(generate_gcode(job.clone(), false, Some([10., 10.]), None, None)).unwrap();
         assert!(code.contains("G54"));
         assert!(code.contains("X10.000 Y-20.000"));
         assert!(code.contains("X12.000 Y-25.000"));
         assert!(!code.contains("G10"));
         assert!(!code.contains("$H"));
-        let swapped = generate_gcode(job.clone(), false, Some([10.,10.]), None, Some(true)).unwrap();
+        let swapped = block_on(generate_gcode(job.clone(), false, Some([10.,10.]), None, Some(true))).unwrap();
         assert!(swapped.contains("G1 Y10.000 X-20.000 F1500"));
         assert!(swapped.contains("G1 Y12.000 X-25.000 F1200"));
         assert!(swapped.contains("G1 G90 Z4.000 F300"));
-        let relative = generate_gcode(job.clone(), true, None, None, Some(true)).unwrap();
+        let relative = block_on(generate_gcode(job.clone(), true, None, None, Some(true))).unwrap();
         assert!(relative.contains("G1 G91 Y2.000 X-5.000 F1200"));
         let path = std::env::temp_dir().join(format!("openink-axis-export-{}.gcode", std::process::id()));
-        export_gcode(path.to_string_lossy().into_owned(), job.clone(), Some([10.,10.]), None, Some(true)).unwrap();
+        block_on(export_gcode(path.to_string_lossy().into_owned(), job.clone(), Some([10.,10.]), None, Some(true))).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), swapped);
         std::fs::remove_file(path).unwrap();
-        assert!(generate_gcode(job, true, Some([10., 10.]), None, None).is_err());
+        assert!(block_on(generate_gcode(job, true, Some([10., 10.]), None, None)).is_err());
     }
     #[test]
     fn connection_mapping_is_optional_but_strictly_boolean() {
@@ -874,8 +899,7 @@ mod tests {
     }
     #[test]
     fn font_layout_jitter_preserves_paths_and_repeats_with_seed() {
-        let path = Path::new("C:/Windows/Fonts/arial.ttf");
-        if !path.exists() { return; }
+        let Some(path) = import::test_font_path() else { return };
         let render = |jitter| layout_font(path, "AAA", 10., 1., None, 3, 100., 100., false, &ImportOptions::default(), jitter).unwrap();
         let plain = render(TextJitter::default());
         let jitter = TextJitter { x_mm:1., y_mm:1., rotation_deg:5., scale_x_percent:10., scale_y_percent:10., scale_percent:10., seed:42, ..Default::default() };

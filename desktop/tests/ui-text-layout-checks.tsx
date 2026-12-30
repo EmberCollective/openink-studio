@@ -15,7 +15,10 @@ export async function run() {
     if (name === "open_project") return structuredClone(saved);
     if (name === "lined_text_document") {
       requests.push(args);
-      return { name: "text", width_mm: 210, height_mm: 297, strokes: [[{ x: 50, y: 40 }, { x: 60, y: 45 }]] };
+      return {
+        document: { name: "text", width_mm: args.width_mm, height_mm: args.height_mm, strokes: [[{ x: 50, y: 40 }, { x: 60, y: 45 }]] },
+        groups: [1],
+      };
     }
     if (name === "default_import_options") return {};
     if (name === "poll_device" || name.startsWith("list_")) return [];
@@ -48,11 +51,24 @@ export async function run() {
     assert.equal(free.guide_lines[1].start[1] - free.guide_lines[0].start[1], 15);
     assert.equal(document.querySelector(".canvas-edit-layer polyline")?.getAttribute("points"), "50,40 60,45", "Insertion must retain aligned coordinates");
     await click("保存工程");
+    assert.deepEqual(saved.pages[0].document.strokeGroups, [1], "Insertion must keep character groups aligned with the saved strokes");
     let settings = saved.pages[0].document.text_settings;
     assert.equal(settings.line_gap_mm, 5); assert.equal(settings.indent_chars, 3);
     assert.equal(settings.paragraph_indent, true); assert.equal(settings.alignment, "right");
     assert.ok(validTextSettings(settings));
     for (const patch of [{ line_gap_mm: -1 }, { indent_chars: 1.5 }, { paragraph_indent: "yes" }, { alignment: "unknown" }]) assert.equal(validTextSettings({ ...settings, ...patch }), false);
+    // Each individual edit must reach the saved snapshot without another insertion.
+    const firstSave = saved;
+    await number("行间距", "7"); await click("保存工程");
+    assert.equal(saved.pages[0].document.text_settings.line_gap_mm, 7);
+    await number("首行缩进", "4"); await click("保存工程");
+    assert.equal(saved.pages[0].document.text_settings.indent_chars, 4);
+    await click("自动段落缩进"); await click("保存工程");
+    assert.equal(saved.pages[0].document.text_settings.paragraph_indent, false);
+    await choose("对齐规则", "center"); await click("保存工程");
+    assert.equal(saved.pages[0].document.text_settings.alignment, "center");
+    assert.equal(requests.length, 1, "Saving settings alone must not regenerate the text");
+    saved = firstSave;
     const guides = [{ id: "line-1", start: [10, 30], end: [150, 32] }, { id: "line-2", start: [10, 54], end: [150, 56] }];
     saved.pages[0].background = { path: "/offline/paper.png", data_url: "data:image/png;base64,cA==", page: 1, page_count: 1, processed: true, guide_lines: guides };
     saved.pages[0].document.text_settings.placement = "lines";

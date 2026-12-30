@@ -7,7 +7,7 @@ const ts = createRequire(import.meta.url)("typescript"), api = {};
 new Function("exports", "require", ts.transpileModule(readFileSync(new URL("./tidySelection.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(api,
   (name) => name.includes("writtenTracking") ? { ensureStrokeIds: (doc) => doc } : Promise.reject(new Error("unexpected require: " + name)));
 
-function doc(strokes, selection) {
+function doc(strokes) {
   return {
     name: "page", width_mm: 210, height_mm: 297,
     strokes,
@@ -21,7 +21,7 @@ const line = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y1 }];
 test("sorting reorders the selection top-to-bottom, left-to-right, keeping parallel arrays aligned", () => {
   // 三条笔画：A 行 2 靠右、B 行 2 靠左、C 行 1。期望：C、B、A。
   const strokes = [line(30, 50, 40, 55), line(10, 50, 20, 55), line(0, 10, 5, 15)];
-  const original = doc(strokes, [0, 1, 2]);
+  const original = doc(strokes);
   const { doc: next } = api.sortSelectionForWriting(original, [0, 1, 2]);
   assert.deepEqual(next.strokes.map(s => Math.round(s[0].x)), [0, 10, 30], "先上行、行内从左到右");
   assert.deepEqual(next.strokeIds, ["s2", "s1", "s0"], "并行数组跟随笔画重排");
@@ -29,7 +29,7 @@ test("sorting reorders the selection top-to-bottom, left-to-right, keeping paral
 });
 
 test("sorting leaves everything untouched when already in writing order", () => {
-  const original = doc([line(0, 10, 5, 15), line(10, 50, 20, 55)], [0, 1]);
+  const original = doc([line(0, 10, 5, 15), line(10, 50, 20, 55)]);
   assert.equal(api.sortSelectionForWriting(original, [0, 1]).doc, original);
 });
 
@@ -40,7 +40,7 @@ test("merge joins nearby endpoints, reversing when needed, and syncs parallel ar
     line(20.2, 50, 40, 50),
     line(60, 50, 40.3, 50),
   ];
-  const original = doc(strokes, [0, 1, 2]);
+  const original = doc(strokes);
   const { doc: next, selection, merged } = api.mergeNearbyEnds(original, [0, 1, 2], 0.6, new Set());
   assert.equal(merged, 2);
   assert.equal(next.strokes.length, 1);
@@ -53,12 +53,12 @@ test("merge joins nearby endpoints, reversing when needed, and syncs parallel ar
 });
 
 test("merge refuses strokes that are already written", () => {
-  const original = doc([line(0, 0, 10, 0), line(10.2, 0, 20, 0)], [0, 1]);
+  const original = doc([line(0, 0, 10, 0), line(10.2, 0, 20, 0)]);
   assert.throws(() => api.mergeNearbyEnds(original, [0, 1], 0.6, new Set(["s1"])), /已书写/);
 });
 
 test("dedupe removes exact repeats and keeps the first occurrence", () => {
-  const original = doc([line(0, 0, 10, 0), line(0.01, 0.01, 10, 0), line(50, 50, 60, 60)], [0, 1, 2]);
+  const original = doc([line(0, 0, 10, 0), line(0.01, 0.01, 10, 0), line(50, 50, 60, 60)]);
   const { doc: next, removed, selection } = api.dedupeSelection(original, [0, 1, 2], 0.05);
   assert.equal(removed, 1);
   assert.equal(next.strokes.length, 2);
@@ -68,7 +68,7 @@ test("dedupe removes exact repeats and keeps the first occurrence", () => {
 });
 
 test("tidy functions are no-ops for empty or single selections", () => {
-  const original = doc([line(0, 0, 10, 0)], [0]);
+  const original = doc([line(0, 0, 10, 0)]);
   assert.equal(api.sortSelectionForWriting(original, [0]).doc, original);
   assert.equal(api.mergeNearbyEnds(original, [0], 0.6, new Set()).merged, 0);
   assert.equal(api.dedupeSelection(original, [0]).removed, 0);

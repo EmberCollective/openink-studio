@@ -59,10 +59,11 @@ export function PageNavigation({ page, count, width, height, disabled, addOnly =
     onAdd({ kind: "blank", width: w, height: h }); setPopup(null);
   }
   return <div className={`page-navigation ${addOnly ? "add-only" : ""}`} ref={host} aria-label={addOnly ? "添加画板页面" : "画板页面"}>
-    {!addOnly && <><button className="icon-button" title="上一页画板" aria-label="上一页画板" disabled={disabled || page === 0} onClick={() => select(page - 1)}><ArrowLeft size={15} /></button>
-      <button className="page-trigger" data-popup-trigger aria-haspopup="dialog" aria-expanded={popup === "jump"} disabled={disabled} onClick={e => show("jump", e.currentTarget)}>{page + 1}<span>/</span>{count} 页</button>
-      <button className="icon-button" title="下一页画板" aria-label="下一页画板" disabled={disabled || page + 1 >= count} onClick={() => select(page + 1)}><ArrowRight size={15} /></button></>}
-    <button className="icon-button" data-popup-trigger title="添加页面" aria-label="添加页面" aria-haspopup="dialog" aria-expanded={popup === "add"} disabled={disabled || count >= 200} onClick={e => show("add", e.currentTarget)}><Plus size={18} /></button>
+    {!addOnly && <><button className="icon-button" title="上一页画板" aria-label="上一页画板" data-tip="上一页" disabled={disabled || page === 0} onClick={() => select(page - 1)}><ArrowLeft size={15} /></button>
+      <button className="page-trigger" data-popup-trigger data-tip={`第 ${page + 1} / ${count} 页 · 点击快速跳转`} aria-haspopup="dialog" aria-expanded={popup === "jump"} disabled={disabled} onClick={e => show("jump", e.currentTarget)}>{page + 1}<span>/</span>{count}</button>
+      <button className="icon-button" title="下一页画板" aria-label="下一页画板" data-tip="下一页" disabled={disabled || page + 1 >= count} onClick={() => select(page + 1)}><ArrowRight size={15} /></button></>}
+    {!addOnly && <span className="tool-divider" />}
+    <button className="icon-button" data-popup-trigger title="添加页面" aria-label="添加页面" data-tip="添加页面（空白 / 复制 / PDF / 照片）" aria-haspopup="dialog" aria-expanded={popup === "add"} disabled={disabled || count >= 200} onClick={e => show("add", e.currentTarget)}><Plus size={16} /></button>
     {popup && createPortal(<section ref={panel} style={anchor} className="page-popover" role="dialog" aria-label={popup === "jump" ? "跳转页面" : "添加页面"}>
       <div className="paper-row"><strong>{popup === "jump" ? "跳转页面" : "添加页面"}</strong><button className="icon-button" aria-label="关闭页面窗口" onClick={close}><X size={15} /></button></div>
       {popup === "jump" ? <><form className="paper-row" onSubmit={e => { e.preventDefault(); const value = Number(jump); if (!/^\d+$/.test(jump.trim()) || !Number.isSafeInteger(value) || value < 1 || value > count) setError(`请输入 1–${count} 的整数页码。`); else select(value - 1); }}>

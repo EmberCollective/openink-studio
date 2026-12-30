@@ -2,32 +2,65 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const ts = require("typescript");
+const ts = createRequire(import.meta.url)("typescript");
 const geometry = {};
 new Function("exports", ts.transpileModule(readFileSync(new URL("./coordinateGeometry.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(geometry);
 const scene = {};
 new Function("require", "exports", ts.transpileModule(readFileSync(new URL("./machineScene.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(() => geometry, scene);
 
+function compileComponent(file) {
+  const source = readFileSync(new URL(file, import.meta.url), "utf8");
+  const compilerOptions = { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX };
+  return new Function("require", "exports", ts.transpileModule(source, { compilerOptions }).outputText);
+}
+const loadAction = compileComponent("./WorkbenchAction.tsx");
+const loadPanel = compileComponent("./RegistrationPanel.tsx");
+
 function harness(overrides = {}) {
-  const slots = [], effects = [], commands = [], locks = [], saved = [];
+  const slots = [], effects = [], commands = [], locks = [];
   let cursor = 0, dirty = false, tree;
   const hook = {
     useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === "function" ? initial() : initial; return [slots[i], value => { const next = typeof value === "function" ? value(slots[i]) : value; if (!Object.is(next, slots[i])) { slots[i] = next; dirty = true; } }]; },
     useRef(initial) { const i = cursor++; return slots[i] ??= { current: initial }; },
     useEffect(effect, deps) { const i = cursor++; if (!slots[i] || deps.some((d, n) => !Object.is(d, slots[i][n]))) { slots[i] = deps; effects.push(effect); } },
   };
-  const jsx = (type, props) => ({ type, props });
+  // Render the real shared action so labels, disabled state and handlers stay coupled.
+  const actions = {};
+  const jsx = (type, props) => type && type === actions.WorkbenchAction ? type(props) : { type, props };
+  const runtime = { jsx, jsxs: jsx, Fragment: "fragment" };
   const exports = {};
-  const code = ts.transpileModule(readFileSync(new URL("./RegistrationPanel.tsx", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  new Function("require", "exports", code)(name => name === "react" ? hook : name === "./coordinateGeometry" ? geometry : name === "./machineScene" ? scene : name === "react/jsx-runtime" ? { jsx, jsxs: jsx, Fragment: "fragment" } : { DraftNumberInput: "draft-number" }, exports);
-  const props = { travelFeed: 2300, width: 210, height: 297, origin: null, registration: { scale: 1, rotation_deg: 0 }, profiles: [], ready: true, positioning: false, calibrationVersion: 0, sessionVersion: 0, onCommand: async command => { commands.push(command); return true; }, onLock: value => locks.push(value), onSave: async p => saved.push(p), ...overrides };
-  function render(patch = {}) { Object.assign(props, patch); let count = 0; do { dirty = false; cursor = 0; tree = exports.RegistrationPanel(props); effects.splice(0).forEach(f => f()); assert.ok(++count < 20, "render settles"); } while (dirty); return tree; }
+  loadAction(name => name === "react/jsx-runtime" ? runtime : {}, actions);
+  loadPanel(name => {
+    if (name === "react") return hook;
+    if (name === "react/jsx-runtime") return runtime;
+    if (name === "./WorkbenchAction") return actions;
+    if (name === "./coordinateGeometry") return geometry;
+    if (name === "./machineScene") return scene;
+    return { DraftNumberInput: "draft-number" };
+  }, exports);
+  const props = { travelFeed: 2300, width: 210, height: 297, origin: null, registration: { scale: 1, rotation_deg: 0 }, ready: true, positioning: false, calibrationVersion: 0, sessionVersion: 0, onCommand: async command => { commands.push(command); return true; }, onLock: value => locks.push(value), ...overrides };
+  function render(patch = {}) {
+    Object.assign(props, patch);
+    let count = 0;
+    do {
+      dirty = false;
+      cursor = 0;
+      const controller = exports.useRegistrationController(props);
+      tree = [
+        exports.RegistrationSettingsPanel({
+          controller, calibrated: false, automaticOrigin: false, connected: true, onStartCalibration() {},
+        }),
+        exports.RegistrationPrimaryButton({ controller }),
+      ];
+      effects.splice(0).forEach(f => f());
+      assert.ok(++count < 20, "render settles");
+    } while (dirty);
+  }
   function nodes(node) { if (!node || typeof node !== "object") return []; if (Array.isArray(node)) return node.flatMap(nodes); return [node, ...nodes(node.props?.children)]; }
   function text(node) { if (Array.isArray(node)) return node.map(text).join(""); if (node && typeof node === "object") return text(node.props?.children); return node == null ? "" : String(node); }
   const button = label => nodes(tree).find(n => n.type === "button" && text(n).includes(label));
   render();
-  return { props, render, nodes: () => nodes(tree), button, commands, locks, saved };
+  return { render, nodes: () => nodes(tree), button, commands, locks };
 }
 
 test("untouched defaults track loaded page and origin; custom numbers commit through draft input", () => {
@@ -42,7 +75,9 @@ test("untouched defaults track loaded page and origin; custom numbers commit thr
 
 test("begin waits for confirmed calibration and idle before moving; finish unlocks only on result", async () => {
   const h = harness();
+  assert.equal(h.button("确认并移向第二点").props.disabled, false);
   await h.button("确认并移向第二点").props.onClick(); h.render();
+  assert.equal(h.button("确认并移向第二点").props.disabled, true);
   assert.equal(h.commands.length, 1);
   h.render({ calibrationVersion: 2, positioning: true, ready: false });
   assert.equal(h.commands.length, 1);

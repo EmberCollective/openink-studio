@@ -130,7 +130,6 @@ export async function run() {
     await act(async () => { mode.value = 'three'; mode.dispatchEvent(new Event('change', {bubbles:true})); });
     await calibrated(.99); await save();
     assert.equal(saved.template.width_mm, 180);
-    const third = saved.calibration.point3;
     assert.equal(document.body.textContent?.includes("尚未建立工作原点"), false);
     const machineCommands = () => requests.filter(r => r.name === "device_command").length;
     const beforeOrigin = machineCommands();

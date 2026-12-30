@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ensureStrokeIds, unwrittenDocument, completedStrokeIds, resetWrittenSelection, markCompletedStroke, replacePendingStrokes } from "./writtenTracking.ts";
+import { ensureStrokeIds, unwrittenDocument, completedStrokeIds, resetWrittenSelection, markCompletedStroke } from "./writtenTracking.ts";
+import { replaceBatchRoute } from "./batchModel.ts";
 import { movePaths, deletePaths, copyPaths, pastePaths } from "./editorGeometry.ts";
 
 test("applying pending optimization preserves completed geometry, identity and owners", () => {
   const document = ensureStrokeIds({ name: "mixed", width_mm: 100, height_mm: 100, strokes: [[{ x: 0, y: 0 }, { x: 1, y: 1 }], [{ x: 5, y: 5 }, { x: 6, y: 6 }]], strokeOwners: ["finished", "pending"] });
   const written = new Set([document.strokeIds[0]]);
   const replacement = { name: "optimized", width_mm: 100, height_mm: 100, strokes: [[{ x: 6, y: 6 }, { x: 5, y: 5 }]], strokeOwners: ["pending"] };
-  const result = replacePendingStrokes(document, replacement, written);
+  const result = replaceBatchRoute(document, "default", replacement, written);
   assert.deepEqual(result.strokes[0], document.strokes[0]);
   assert.equal(result.strokeIds[0], document.strokeIds[0]);
   assert.notEqual(result.strokeIds[1], document.strokeIds[1]);

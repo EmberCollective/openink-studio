@@ -1,9 +1,11 @@
 """Offline protocol regressions; never opens a real serial port."""
 import json
 from pathlib import Path
+import runpy
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from grbl_transport import GrblError, GrblTransport
@@ -41,6 +43,14 @@ class FakeSerial:
 
 
 class TransportTests(unittest.TestCase):
+    def test_discovering_cli_modules_never_opens_serial_ports(self):
+        # Test discovery may import grbl_test.py on a machine with a connected plotter.
+        tools = Path(__file__).resolve().parents[1] / 'tools'
+        with patch.dict(sys.modules, serial=None):
+            for script in ('grbl_test.py', 'probe_port.py'):
+                with self.subTest(script=script):
+                    runpy.run_path(str(tools / script))
+
     def test_exact_ack_and_split_lines(self):
         sp = FakeSerial([(b'G21\n', b'[MSG:looks ok but is not ACK]\r\n<Run|MPos:0,0,0>\r\nok\r\n')])
         p = GrblTransport(serial_instance=sp)

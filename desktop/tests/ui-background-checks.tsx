@@ -50,7 +50,7 @@ export async function backgroundChecks(){
   assert.equal([...document.querySelectorAll('button')].some(b=>b.textContent?.trim()==='重置到画布左上角'),false);
   events.push({type:'connected',port:'MOCK'},{type:'status',status:{state:'Idle',position:[0,0,0],wco:[0,0,0]}});
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,230));});
-  await click('设备控制');
+  await click('控制');
   const before=requests.filter(r=>r.name==='device_command').length;
   assert.equal(requests.filter(r=>r.name==='device_command').length,before,'Opening device controls does not redefine coordinates');
   console.log('PASS: PDF background, independent page ink, ink-only export and no separate work-origin controls.');

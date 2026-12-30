@@ -130,7 +130,7 @@ def select_window(strokes, window):
 def place_strokes(strokes, at=(0,0), scale=1):
     if len(at) != 2 or not all(math.isfinite(v) for v in (*at,scale)) or scale <= 0:
         raise ValueError('Invalid placement/scale')
-    x0,y0,x1,y1 = bounds(strokes)
+    x0, _, _, y1 = bounds(strokes)
     placed = [[(at[0]+(x-x0)*scale, at[1]+(y1-y)*scale, pen)
                for x,y,pen in s] for s in strokes]
     bounds(placed)  # Reject arithmetic overflow before G-code generation.

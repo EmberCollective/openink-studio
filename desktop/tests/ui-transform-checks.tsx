@@ -7,22 +7,43 @@ import { boundsOf, handlePoint, resizeHandles, type Drawing } from "../ui/src/ed
 export async function transformHandleChecks() {
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
   const fixture:Drawing={name:'handles',width_mm:160,height_mm:240,strokes:[[{x:10,y:10},{x:30,y:10},{x:30,y:20},{x:10,y:20},{x:10,y:10}]]};
+  let renders = 0;
   let latest=fixture,commits=0,scale=5;let replace:(doc:Drawing)=>void=()=>{};
   function Harness({locked=false,zoom=5}:{locked?:boolean;zoom?:number}) {
+    renders++;
+    const [tab, setTab] = useState('properties');
     const [doc,setDoc]=useState(fixture);latest=doc;replace=setDoc;scale=zoom;
     const edit=useCanvasEditing({document:doc,sourceKey:'handles',locked,extracting:false,onChange:(next)=>{commits++;setDoc(next);},onMessage:()=>{}});
+    React.useEffect(() => {
+      if (edit.selection.length) setTab('properties');
+    }, [edit.selection]);
     return <div className="canvas-panel">{edit.toolbar}{edit.historyToolbar}<svg viewBox="0 0 160 240" ref={(svg)=>{
       if(!svg)return;
       (svg as any).getScreenCTM=()=>({a:zoom,b:0,c:0,d:zoom,e:100,f:200,inverse:()=>({a:1/zoom,d:1/zoom,e:-100/zoom,f:-200/zoom})});
       (svg as any).createSVGPoint=()=>({x:0,y:0,matrixTransform(matrix:any){return {x:this.x*matrix.a+matrix.e,y:this.y*matrix.d+matrix.f};}});
-    }}>{edit.layer}{edit.handles}</svg>{edit.inspector}</div>;
+    }}>{edit.layer}{edit.handles}</svg>
+      <button title="控制" onClick={() => setTab('machine')}/>
+      <button title="属性" onClick={() => setTab('properties')}/>
+      <div hidden={tab !== 'properties'}>{edit.inspector}</div>
+    </div>;
   }
   const render=async(locked=false,zoom=5)=>act(async()=>root.render(<Harness locked={locked} zoom={zoom}/>));
   const button=(title:string)=>{const node=[...host.querySelectorAll('button')].find(b=>b.title===title);assert.ok(node);return node;};
   const undo=async()=>act(async()=>button('撤销 Ctrl+Z').click());
   const handle=(id:string)=>host.querySelector(id==='rotate'?'[aria-label="旋转选区手柄"]':`[data-resize-handle="${id}"]`)!;
   const pointer=async(target:Element,type:string,p:{x:number;y:number},shiftKey=false)=>act(async()=>target.dispatchEvent(new MouseEvent(type,{bubbles:true,button:0,clientX:100+p.x*scale,clientY:200+p.y*scale,shiftKey})));
-  await render();assert.equal(host.querySelectorAll('[data-resize-handle]').length,0);await act(async()=>button('全选路径 Ctrl+A').click());
+  await render();
+  assert.equal(host.querySelectorAll('[data-resize-handle]').length, 0);
+  await act(async () => button('全选路径 Ctrl+A').click());
+  for (const tab of ['控制', '属性']) {
+    renders = 0;
+    await act(async () => button(tab).click());
+    assert.equal(renders, 1, 'An unchanged screen scale must not trigger another render on tab switch');
+    assert.equal(button('取消选择').closest('[hidden]') !== null, tab === '控制');
+  }
+  await act(async () => button('取消选择').click());
+  assert.equal(host.querySelector('.selection-handles'), null);
+  await act(async () => button('全选路径 Ctrl+A').click());
   assert.equal(host.querySelectorAll('[data-resize-handle]').length,8);assert.ok(handle('rotate'));
   assert.equal(Number(handle('se').querySelectorAll('circle')[1].getAttribute('r'))*scale,4,'Handle radius is four screen pixels');
   for(const id of resizeHandles){
@@ -51,5 +72,5 @@ export async function transformHandleChecks() {
   assert.equal(Number(handle('se').querySelectorAll('circle')[1].getAttribute('r'))*10,4,'Zoom preserves screen handle size');
   node=handle('se');await pointer(node,'pointerdown',{x:30,y:20});await pointer(node,'pointermove',{x:34,y:22});const external={...fixture,strokes:fixture.strokes.map(s=>s.map(p=>({x:p.x+2,y:p.y})))};await act(async()=>replace(external));await pointer(node,'pointerup',{x:34,y:22});assert.deepEqual(latest,external,'External/numeric document commit cancels stale drag');
   await act(async()=>handle('e').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})));assert.equal(boundsOf(latest)!.width,21,'Keyboard handle manipulation remains available');
-  await act(async()=>root.unmount());host.remove();console.log('PASS: 8 resize handles/anchors, preview-only drag, one undo, off-center hits, rotate90 frame, cancel/Escape/capture loss, lock, zoom matrix and keyboard.');
+  await act(async()=>root.unmount());host.remove();console.log('PASS: select all and switch tabs without extra renders, 8 resize handles/anchors, preview-only drag, one undo, off-center hits, rotate90 frame, cancel/Escape/capture loss, lock, zoom matrix and keyboard.');
 }
