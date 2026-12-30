@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ArrowLeft, Hand, MousePointer2, PenTool, Save, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ChevronRight, Hand, MousePointer2, PenTool, Save, ZoomIn, ZoomOut } from "lucide-react";
 import { useCanvasEditing } from "./CanvasEditing";
 import { boundsOf, transformPaths, type Drawing, type Point } from "./editorGeometry";
 import { screenToCanvas } from "./pointerGeometry";
 import { DraftNumberInput } from "./DraftNumberInput";
 import Toggle from "./Toggle";
 import { applyWritingAdvance, inkCanvas, inkWritingMetrics, normalizeGlyphCharacter, variantError, type InkVariant } from "./inkfont";
+import "./inkfont.css";
 
 function polylinePoints(stroke: Point[]) {
   return (stroke.length === 1 ? [stroke[0], stroke[0]] : stroke).map(p => `${p.x},${p.y}`).join(" ");
@@ -26,9 +27,22 @@ export function InkConfirm({ title, children, onCancel, onConfirm, confirmText =
   </dialog>;
 }
 
-export function InkGlyphEditor({ variant, packName, onSave, onExit, embedded = false, backgroundUrl, saveLabel = "保存字形", onDraftChange, historyToolbar, locked = false, reference }: {
+function PropsToggleIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75" stroke="currentColor" strokeWidth="1.25" />
+      {open ? (
+        <path d="M10 2.75H12.5C13.4665 2.75 14.25 3.5335 14.25 4.5V11.5C14.25 12.4665 13.4665 13.25 12.5 13.25H10V2.75Z" fill="currentColor" />
+      ) : (
+        <line x1="10" y1="2.75" x2="10" y2="13.25" stroke="currentColor" strokeWidth="1.25" />
+      )}
+    </svg>
+  );
+}
+
+export function InkGlyphEditor({ variant, packName, onSave, onExit, embedded = false, backgroundUrl, saveLabel = "保存字形", onDraftChange, historyToolbar, canvasNotice, locked = false, reference }: {
   variant: InkVariant; packName: string; onSave: (variant: InkVariant) => Promise<void>; onExit: () => void;
-  embedded?: boolean; backgroundUrl?: string; saveLabel?: string; onDraftChange?: (variant: InkVariant) => void; historyToolbar?: ReactNode; locked?: boolean;
+  embedded?: boolean; backgroundUrl?: string; saveLabel?: string; onDraftChange?: (variant: InkVariant) => void; historyToolbar?: ReactNode; canvasNotice?: ReactNode; locked?: boolean;
   reference?: InkVariant;
 }) {
   const originalSize = useRef({ width: variant.width_mm, height: variant.height_mm }).current;
@@ -41,9 +55,10 @@ export function InkGlyphEditor({ variant, packName, onSave, onExit, embedded = f
   const [baseline, setBaseline] = useState(true);
   const [referenceOn, setReferenceOn] = useState(true);
   const [showBackground, setShowBackground] = useState(true);
+  const [propsOpen, setPropsOpen] = useState(true);
   const [ink, setInk] = useState<Point[]>([]), [message, setMessage] = useState(""), [saving, setSaving] = useState(false), [leaving, setLeaving] = useState(false);
   const busy = saving || locked;
-  const svg = useRef<SVGSVGElement>(null), gesture = useRef<{ pointer: number; start: Point; pan: Point; points: Point[] } | null>(null);
+  const svg = useRef<SVGSVGElement>(null), canvasWrap = useRef<HTMLDivElement>(null), gesture = useRef<{ pointer: number; start: Point; pan: Point; points: Point[] } | null>(null);
   const editor = useCanvasEditing({ document: drawing, sourceKey: variant.id, locked: busy || leaving, extracting: false, focusScope: ".ink-editor", canvasBounds: canvas, onChange: setDrawing, onMessage: setMessage });
   const current: InkVariant = { ...variant, character, canvas, strokes: drawing.strokes };
   const draftSnapshot = JSON.stringify({ character, strokes: drawing.strokes });
@@ -62,6 +77,17 @@ export function InkGlyphEditor({ variant, packName, onSave, onExit, embedded = f
   }
   function cancel() { gesture.current = null; setInk([]); }
   useEffect(() => { if (busy) cancel(); }, [busy]);
+  useEffect(() => {
+    const el = canvasWrap.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      setZoom(z => Math.max(25, Math.min(400, Math.round(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)))));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
   function down(e: PointerEvent<SVGRectElement>) {
     if (busy || leaving || e.button !== 0) return;
     const p = point(e); if (!p) return;
@@ -101,13 +127,19 @@ export function InkGlyphEditor({ variant, packName, onSave, onExit, embedded = f
     const factor = Math.tan(skew * Math.PI / 180), center = box.y + box.height / 2;
     editor.commitAll(transformPaths(drawing, editor.selection, p => ({ x: p.x + (p.y - center) * factor, y: p.y })), editor.selection); setSkew(0);
   }
-  return <div className={`ink-editor${embedded ? " ink-editor-embedded" : ""}`}>
-    {!embedded && <header className="ink-header"><button className="button" disabled={busy} onClick={leave}><ArrowLeft size={16} />返回字形管理</button><div><strong>编辑「{character || "新字形"}」</strong><p className="field-note">{packName} · {dirty ? "有未保存修改" : "当前字形"}</p></div><button className="button primary" disabled={busy || !!error} onClick={() => void save()}><Save size={16} />{busy ? "正在保存…" : saveLabel}</button></header>}
+  return <div className={`ink-editor${embedded ? " ink-editor-embedded" : ""}${propsOpen ? "" : " ink-props-collapsed"}`}>
+    {!embedded && <header className="ink-header"><button className="icon-button header-ghost" disabled={busy} onClick={leave}><ArrowLeft size={15} /><span>返回字形管理</span></button><div><strong>编辑「{character || "新字形"}」</strong><p className="field-note">{packName} · {dirty ? "有未保存修改" : "当前字形"}</p></div><button className="button primary" disabled={busy || !!error} onClick={() => void save()}><Save size={15} />{busy ? "正在保存…" : saveLabel}</button></header>}
     <div className="ink-editor-body">
-      <aside className="section ink-strokes"><h3>笔迹 · {drawing.strokes.length} 条</h3><p className="field-note">点击选择，Shift 多选</p><div className="ink-stroke-list">{drawing.strokes.map((stroke, i) => <button className="button" key={i} aria-label={`选择笔迹 ${i + 1}`} aria-pressed={editor.selection.includes(i)} disabled={busy} onClick={e => { setTool("select"); editor.selectPaths(e.shiftKey ? editor.selection.includes(i) ? editor.selection.filter(n => n !== i) : [...editor.selection, i] : [i]); }}><span>{i + 1}</span><InkGlyphView variant={{ ...current, strokes: [stroke] }} /><span>笔迹 {i + 1}</span></button>)}</div></aside>
+      {!embedded && <aside className="section ink-strokes"><h3>笔迹 · {drawing.strokes.length}</h3><div className="ink-stroke-list">{drawing.strokes.map((stroke, i) => <button className="button" key={i} aria-label={`选择笔迹 ${i + 1}`} aria-pressed={editor.selection.includes(i)} disabled={busy} onClick={e => { setTool("select"); editor.selectPaths(e.shiftKey ? editor.selection.includes(i) ? editor.selection.filter(n => n !== i) : [...editor.selection, i] : [i]); }}><span>{i + 1}</span><InkGlyphView variant={{ ...current, strokes: [stroke] }} /><span>笔迹 {i + 1}</span></button>)}</div></aside>}
       <section className="canvas-panel ink-canvas-panel">
-        <div className="canvas-toolbar"><div className="ink-tools">{([['select', MousePointer2, '选择笔迹'], ['pan', Hand, '拖动画布'], ['pen', PenTool, '画笔：新增笔画']] as const).map(([id, Icon, title]) => <button className="icon-button" key={id} aria-label={title} title={title} aria-pressed={tool === id} disabled={busy} onClick={() => { cancel(); setTool(id); setMessage(""); }}><Icon size={17} /></button>)}</div>{editor.toolbar}</div>
-        <div className="ink-canvas"><span className="ink-canvas-character" aria-label={`当前对应字符：${character || "未指定"}`}>{character || "?"}</span><svg ref={svg} aria-label="字形编辑画板" viewBox={`${paperX + canvas.width / 2 - size / 2 + pan.x} ${paperY + canvas.height / 2 - size / 2 + pan.y} ${size} ${size}`}>
+        <div className="canvas-toolbar">
+          <div className="ink-tools">{([['select', MousePointer2, '选择笔迹'], ['pan', Hand, '拖动画布'], ['pen', PenTool, '画笔：新增笔画']] as const).map(([id, Icon, title]) => <button className="icon-button" key={id} aria-label={title} title={title} aria-pressed={tool === id} disabled={busy} onClick={() => { cancel(); setTool(id); setMessage(""); }}><Icon size={16} /></button>)}</div>
+          {editor.toolbar}
+          <div className="ink-toolbar-right">
+            <button className="icon-button ink-props-toggle" aria-label={propsOpen ? "收起字形属性" : "展开字形属性"} title={propsOpen ? "收起字形属性" : "展开字形属性"} aria-pressed={propsOpen} onClick={() => setPropsOpen(o => !o)}><PropsToggleIcon open={propsOpen} /></button>
+          </div>
+        </div>
+        <div ref={canvasWrap} className="ink-canvas"><span className="ink-canvas-character" aria-label={`当前对应字符：${character || "未指定"}`}>{character || "?"}</span>{canvasNotice}<svg ref={svg} aria-label="字形编辑画板" viewBox={`${paperX + canvas.width / 2 - size / 2 + pan.x} ${paperY + canvas.height / 2 - size / 2 + pan.y} ${size} ${size}`}>
           <rect x={paperX} y={paperY} width={canvas.width} height={canvas.height} fill="white" stroke="#cfd2d8" vectorEffect="non-scaling-stroke" />
           {showBackground && backgroundUrl && <image href={backgroundUrl} x="0" y="0" width={originalSize.width} height={originalSize.height} preserveAspectRatio="xMidYMid meet" opacity=".3" pointerEvents="none" />}
           {guides && <g transform={`translate(${paperX} ${paperY})`} stroke="#e4e5e8" strokeDasharray="4 4" pointerEvents="none"><path d={`M${drawing.width_mm / 2} 0V${drawing.height_mm}M0 ${drawing.height_mm / 2}H${drawing.width_mm}M0 0L${drawing.width_mm} ${drawing.height_mm}M0 ${drawing.height_mm}L${drawing.width_mm} 0`} fill="none" strokeWidth="1" vectorEffect="non-scaling-stroke" /></g>}
@@ -122,15 +154,51 @@ export function InkGlyphEditor({ variant, packName, onSave, onExit, embedded = f
         </svg></div>
         <footer className="ink-canvas-footer">{historyToolbar === undefined ? editor.historyToolbar : historyToolbar}<span>{editor.selection.length ? `已选 ${editor.selection.length} 条` : `共 ${drawing.strokes.length} 条`}</span><div className="ink-tools"><button className="icon-button" aria-label="缩小画布" onClick={() => setZoom(z => Math.max(25, z - 25))}><ZoomOut size={16} /></button><button className="button" onClick={() => { setZoom(100); setPan({ x: 0, y: 0 }); }}>{zoom}%</button><button className="icon-button" aria-label="放大画布" onClick={() => setZoom(z => Math.min(400, z + 25))}><ZoomIn size={16} /></button></div></footer>
       </section>
-      <aside className="section ink-properties"><h3>字形属性</h3><label>对应字符<input className="text-input" aria-label="编辑字形对应字符" value={character} disabled={busy} onChange={e => setCharacter(normalizeGlyphCharacter(e.target.value))} /></label><p className="field-note">修改只作用于当前字形，同字的其他写法保留。</p>
-        <p className="field-note">书写保留字形大小和上下位置。字间距在排版设置中调整；基准线位于字面高度的 75%。</p>
-        {editor.inspector || <p className="field-note">先点击或框选笔迹，再拖动、缩放、旋转；可全选后整体变形。</p>}
-        <label>倾斜（°）<DraftNumberInput className="text-input" type="number" value={skew} min={-60} max={60} disabled={busy || !editor.selection.length} onChange={e => setSkew(Number(e.target.value))} /></label><button className="button" disabled={busy || !editor.selection.length || skew === 0} onClick={shear}>应用倾斜</button>
-        <Toggle label="显示字面辅助线" checked={guides} onChange={setGuides} /><Toggle label="显示基准线（75% 高度）" checked={baseline} onChange={setBaseline} /><Toggle label={reference ? "显示参考字形（同字其他写法）" : "显示字面参考框"} checked={referenceOn} onChange={setReferenceOn} /><Toggle label="对照原始字形" checked={ghost} onChange={setGhost} />
-        {backgroundUrl && <Toggle label="叠加原始切片" checked={showBackground} onChange={setShowBackground} />}
-        <p className="field-note">选择画笔后，按住拖动新增笔画，松开结束。新增笔画同样可以选择、变形、删除与撤销。</p>
-        {error && <p className="ink-error">{error}</p>}<p className="field-note" role="status">{message}</p>
-      </aside>
+      {propsOpen && <aside className="section ink-properties">
+        <div className="ink-props-head">
+          <h3>字形属性</h3>
+          <button className="icon-button" aria-label="收起字形属性" title="收起字形属性" onClick={() => setPropsOpen(false)}><ChevronRight size={15} /></button>
+        </div>
+        <label>对应字符<input className="text-input" aria-label="编辑字形对应字符" value={character} disabled={busy} onChange={e => setCharacter(normalizeGlyphCharacter(e.target.value))} /></label>
+        {editor.inspector}
+        <details className="sub-fold">
+          <summary><span>倾斜校正</span><ChevronRight size={13} /></summary>
+          <div className="sub-fold-body">
+            <div className="ink-skew-row">
+              <div className="number-input">
+                <DraftNumberInput type="number" aria-label="倾斜角度" value={skew} min={-60} max={60} disabled={busy || !editor.selection.length} onChange={e => setSkew(Number(e.target.value))} />
+                <span>°</span>
+              </div>
+              <button className="button" disabled={busy || !editor.selection.length || skew === 0} onClick={shear}>应用</button>
+            </div>
+          </div>
+        </details>
+        <details className="sub-fold" open>
+          <summary><span>显示选项</span><ChevronRight size={13} /></summary>
+          <div className="sub-fold-body ink-display-toggles">
+            <Toggle label="字面辅助线" checked={guides} onChange={setGuides} />
+            <Toggle label="基准线 (75%)" checked={baseline} onChange={setBaseline} />
+            <Toggle label={reference ? "参考字形" : "字面参考框"} checked={referenceOn} onChange={setReferenceOn} />
+            <Toggle label="对照原始字形" checked={ghost} onChange={setGhost} />
+            {backgroundUrl && <Toggle label="叠加原始切片" checked={showBackground} onChange={setShowBackground} />}
+          </div>
+        </details>
+        {embedded && <details className="sub-fold" open>
+          <summary><span>笔迹列表 ({drawing.strokes.length})</span><ChevronRight size={13} /></summary>
+          <div className="sub-fold-body">
+            <div className="ink-stroke-grid">
+              {drawing.strokes.map((stroke, i) => (
+                <button className="button ink-stroke-chip" key={i} aria-label={`选择笔迹 ${i + 1}`} aria-pressed={editor.selection.includes(i)} disabled={busy} onClick={e => { setTool("select"); editor.selectPaths(e.shiftKey ? editor.selection.includes(i) ? editor.selection.filter(n => n !== i) : [...editor.selection, i] : [i]); }}>
+                  <span>{i + 1}</span>
+                  <InkGlyphView variant={{ ...current, strokes: [stroke] }} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </details>}
+        {error && <p className="ink-error">{error}</p>}
+        {message && <p className="field-note" role="status">{message}</p>}
+      </aside>}
     </div>
     {leaving && <InkConfirm title="放弃未保存的字形修改？" confirmText="放弃并返回" busy={busy} onCancel={() => setLeaving(false)} onConfirm={onExit}><p>尚未保存的字符修改、变形与新增笔画会丢失。取消后可先保存字形。</p></InkConfirm>}
   </div>;
