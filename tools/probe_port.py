@@ -1,4 +1,4 @@
-import serial, time, sys
+import time
 
 def drain(sp, ms, label):
     end = time.time() + ms/1000
@@ -12,15 +12,19 @@ def drain(sp, ms, label):
     print(f"[{label}] " + (repr(s) if s else "(no response)"))
     return s
 
-sp = serial.Serial('COM10', 115200, bytesize=8, parity='N', stopbits=1,
-                   dsrdtr=False, rtscts=False, timeout=0.2)
-sp.dtr = True; sp.rts = True
-time.sleep(0.3)
-drain(sp, 300, 'banner')
-sp.write(b"\r\n");            drain(sp, 800, 'CRLF  (GRBL banner?)')
-sp.write(b"?");               drain(sp, 500, '?      (GRBL status?)')
-sp.write(b"V\r\n");           drain(sp, 500, 'V      (EBB version?)')
-sp.write(b"M115\r\n");        drain(sp, 800, 'M115   (Marlin?)')
-sp.write(b"$$\r\n");          drain(sp, 1500, '$$     (GRBL settings?)')
-sp.close()
-print("done")
+
+if __name__ == '__main__':
+    import serial
+
+    sp = serial.Serial('COM10', 115200, bytesize=8, parity='N', stopbits=1,
+                       dsrdtr=False, rtscts=False, timeout=0.2)
+    sp.dtr = True; sp.rts = True
+    time.sleep(0.3)
+    drain(sp, 300, 'banner')
+    sp.write(b"\r\n");            drain(sp, 800, 'CRLF  (GRBL banner?)')
+    sp.write(b"?");               drain(sp, 500, '?      (GRBL status?)')
+    sp.write(b"V\r\n");           drain(sp, 500, 'V      (EBB version?)')
+    sp.write(b"M115\r\n");        drain(sp, 800, 'M115   (Marlin?)')
+    sp.write(b"$$\r\n");          drain(sp, 1500, '$$     (GRBL settings?)')
+    sp.close()
+    print("done")

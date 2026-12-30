@@ -1,5 +1,4 @@
 """Crop correction and recognition safety do not require downloading OCR models."""
-import importlib.util
 import math
 import base64
 import io
@@ -21,6 +20,16 @@ import handwriting_paths as paths
 
 
 class HandwritingTests(unittest.TestCase):
+    def test_indexed_crops_preserve_order_edges_and_shared_source_ids(self):
+        root = ET.fromstring('<svg><path d="M40 1L42 2 M10 1L10 8 M-1 3C3 4 12 7 21 8 M4 4L7 7"/></svg>')
+        parsed = paths.parse_paths(root, (0, 0))
+        overlapping = paths.index_paths(parsed)
+        for rect, expected in [((0, 0, 10, 10), [1, 2, 3]), ((10, 0, 20, 10), [1, 2]), ((30, 0, 35, 5), [])]:
+            with self.subTest(rect=rect):
+                self.assertEqual(overlapping(rect), expected)
+                self.assertEqual(paths.crop_paths(parsed, rect, overlapping(rect)), paths.crop_paths(parsed, rect))
+        self.assertEqual(paths.index_paths([])((0, 0, 1, 1)), [])
+
     def test_page_traces_once_then_counts_finished_splits(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -33,12 +42,12 @@ class HandwritingTests(unittest.TestCase):
             def record(path, stage, done, total):
                 writer(path, stage, done, total)
                 events.append(json.loads(progress_path.read_text(encoding='utf-8')))
-            def recognize(image, model_dir, path):
+            def recognize(_image, _model_dir, path):
                 handwriting.write_progress(path, 'model_load', 0, 2)
                 handwriting.write_progress(path, 'model_load', 2, 2)
                 handwriting.write_progress(path, 'ocr', 0, 0)
                 return [dict(character=char, confidence=.9, bounds=[0, 0, 15, 20]) for char in ('见', '字')]
-            def trace(image, output, command):
+            def trace(image, output, _command):
                 event = json.loads(progress_path.read_text(encoding='utf-8'))
                 self.assertEqual(event, dict(stage='trace', done=0, total=0))
                 fits.append(image.size)
@@ -100,7 +109,7 @@ class HandwritingTests(unittest.TestCase):
     def test_whole_page_retry_origin_and_crop_padding_align(self):
         image = Image.new('RGB', (40, 30), 'black')
         candidates = [dict(character='见', confidence=1., bounds=[10, 5, 10, 10])]
-        def trace(padded, output, command):
+        def trace(padded, output, _command):
             # Original page (11,6) -> pad6 + retry2 -> (19,14).
             Path(output).write_text(f'<svg viewBox="2 2 {padded.width} {padded.height}"><path d="M19 14L25 20"/></svg>')
         with patch.object(handwriting, 'trace_image', side_effect=trace):
@@ -182,7 +191,7 @@ class HandwritingTests(unittest.TestCase):
         ImageDraw.Draw(image).line((10, 5, 10, 25), fill='black', width=2)
         options = dict(threshold=180, conservative=True, autotrace_path='autotrace')
         seen = []
-        def trace(crop, output, cmd):
+        def trace(crop, output, _cmd):
             seen.append(crop.size)
             Path(output).write_text(f'<svg width="{crop.width}" height="{crop.height}"><path fill="none" stroke="black" d="M6 6C6 8 6 10 6 12"/></svg>')
         with patch.object(handwriting, 'trace_image', side_effect=trace):
@@ -209,7 +218,7 @@ class HandwritingTests(unittest.TestCase):
 
     def test_retry_viewport_offset_is_removed_from_normalization(self):
         image = Image.new('RGB', (40, 30), 'black')
-        def trace(crop, output, cmd):
+        def trace(crop, output, _cmd):
             Path(output).write_text(f'<svg viewBox="2 2 {crop.width} {crop.height}"><path d="M8 8L10 10"/></svg>')
         with patch.object(handwriting, 'trace_image', side_effect=trace):
             result = handwriting.fit_crop(image, [0, 0, 40, 30], dict(threshold=180, conservative=True, autotrace_path='autotrace'))

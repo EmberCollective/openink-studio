@@ -135,13 +135,15 @@ fn verify_python(python: &Path, script: &Path, pdf: bool) -> Result<(), String> 
     Ok(())
 }
 fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
-    let mut command = Command::new(program);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        let mut command = Command::new(program);
         command.creation_flags(0x08000000);
+        command
     }
-    command
+    #[cfg(not(windows))]
+    Command::new(program)
 }
 pub(crate) fn validate_raster_options(options: &ImportOptions) -> Result<(), String> {
     if !options.dpi.is_finite()
@@ -544,12 +546,43 @@ pub fn export_json(doc: &Document, path: &Path) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-pub fn font_text(path: &Path, text: &str, size_mm: f64) -> Result<Document, String> {
+/// Borrow the font bytes for a single layout. Each distinct character shares
+/// the parsed face without retaining system font files between commands.
+pub(crate) struct RegularFont<'a> {
+    path: &'a Path,
+    face: ttf_parser::Face<'a>,
+}
+
+impl<'a> RegularFont<'a> {
+    pub(crate) fn parse(path: &'a Path, bytes: &'a [u8]) -> Result<Self, String> {
+        let face = ttf_parser::Face::parse(bytes, 0).map_err(|e| format!("Font parse: {e:?}"))?;
+        Ok(Self { path, face })
+    }
+
+    pub(crate) fn render(
+        &self, text: &str, size_mm: f64, centerline: bool, options: &ImportOptions, baseline: bool,
+    ) -> Result<Document, String> {
+        if centerline {
+            validate_raster_options(options)?;
+            // Validate coverage first: rasterizers otherwise silently draw replacement boxes.
+            font_text(self, text, size_mm)?;
+            return font_centerline(self.path, text, size_mm, options, baseline);
+        }
+        let mut doc = font_text(self, text, size_mm)?;
+        if baseline {
+            for p in doc.strokes.iter_mut().flatten() {
+                p.y -= size_mm;
+            }
+        }
+        Ok(doc)
+    }
+}
+
+fn font_text(font: &RegularFont<'_>, text: &str, size_mm: f64) -> Result<Document, String> {
     if !size_mm.is_finite() || size_mm <= 0. {
         return Err("Font size must be positive".into());
     }
-    let data = fs::read(path).map_err(|e| e.to_string())?;
-    let face = ttf_parser::Face::parse(&data, 0).map_err(|e| format!("Font parse: {e:?}"))?;
+    let face = &font.face;
     struct Builder {
         strokes: Vec<Stroke>,
         line: Stroke,
@@ -641,7 +674,7 @@ pub fn font_text(path: &Path, text: &str, size_mm: f64) -> Result<Document, Stri
     validate(Document {
         name: format!(
             "{} — outline text",
-            path.file_name().unwrap_or_default().to_string_lossy()
+            font.path.file_name().unwrap_or_default().to_string_lossy()
         ),
         width_mm: width.max(b.x),
         height_mm: b.y + size_mm * 0.3,
@@ -649,21 +682,9 @@ pub fn font_text(path: &Path, text: &str, size_mm: f64) -> Result<Document, Stri
     })
 }
 
-pub fn font_text_centerline(
-    path: &Path,
-    text: &str,
-    size_mm: f64,
-    options: &ImportOptions,
-) -> Result<Document, String> {
-    font_centerline(path, text, size_mm, options, false)
-}
-
-pub(crate) fn font_centerline(
+fn font_centerline(
     path: &Path, text: &str, size_mm: f64, options: &ImportOptions, baseline: bool,
 ) -> Result<Document, String> {
-    validate_raster_options(options)?;
-    // Validate coverage first: rasterizers otherwise silently draw replacement boxes.
-    let _ = font_text(path, text, size_mm)?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -786,6 +807,15 @@ pub fn preview_variants(
 }
 
 #[cfg(test)]
+pub(crate) fn test_font_path() -> Option<&'static Path> {
+    [
+        "C:/Windows/Fonts/arial.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ].into_iter().map(Path::new).find(|p| p.is_file())
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]
@@ -881,14 +911,33 @@ mod tests {
         }
     }
     #[test]
-    fn ordinary_system_font_and_missing_glyph() {
-        let path = Path::new("C:/Windows/Fonts/arial.ttf");
-        if !path.exists() {
-            return;
+    fn regular_layout_reuses_parsed_font_and_preserves_the_baseline() {
+        let Some(path) = test_font_path() else { return };
+        let bytes = fs::read(path).unwrap();
+        // Use only the snapshot; the displayed source name isn't a readable font.
+        let font = RegularFont::parse(Path::new("snapshot.ttf"), &bytes).unwrap();
+        let options = ImportOptions::default();
+        for text in ["A", "g", "A"] {
+            let mut plain = font.render(text, 12., false, &options, false).unwrap();
+            let lined = font.render(text, 12., false, &options, true).unwrap();
+            assert_eq!(plain.width_mm, lined.width_mm);
+            for point in plain.strokes.iter_mut().flatten() {
+                point.y -= 12.;
+            }
+            assert_eq!(plain.strokes, lined.strokes);
         }
-        let doc = font_text(path, "Hello", 12.).unwrap();
+        assert!(font.render("\u{10ffff}", 12., true, &options, true)
+            .unwrap_err().contains("lacks character"));
+    }
+
+    #[test]
+    fn ordinary_system_font_and_missing_glyph() {
+        let Some(path) = test_font_path() else { return };
+        let bytes = fs::read(path).unwrap();
+        let font = RegularFont::parse(path, &bytes).unwrap();
+        let doc = font_text(&font, "Hello", 12.).unwrap();
         assert!(doc.strokes.len() > 5);
-        assert!(font_text(path, "\u{10ffff}", 12.)
+        assert!(font_text(&font, "\u{10ffff}", 12.)
             .unwrap_err()
             .contains("lacks character"));
         let file =

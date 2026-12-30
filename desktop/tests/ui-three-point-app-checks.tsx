@@ -54,10 +54,11 @@ export async function run() {
     await poll({ type: "registration_point_captured", index: 2 }, stopped, idle);
     assert.equal(commands().at(-1).type, "move_to");
     assert.equal(button("设备控制").getAttribute("aria-pressed"), "true", "Third-point movement switches back to device controls");
-    assert.equal(button("完成并应用").disabled, true); assert.equal([...document.querySelectorAll("button")].some(b => b.textContent?.trim() === "开始书写"), false);
+    assert.equal(button("先应用背景").disabled, true, "Applying the background is locked during the move to point three");
+    assert.equal([...document.querySelectorAll("button")].some(b => b.textContent?.trim() === "开始书写"), false);
     await poll(stopped, idle); if (button("画板").getAttribute("aria-pressed") !== "true") await click("画板"); await click("已对齐第三点，完成校准");
     assert.equal(commands().at(-1).type, "finish_registration_third");
-    assert.equal(button("完成并应用").disabled, true, "Accepted finish IPC is not physical completion");
+    assert.equal(button("先应用背景").disabled, true, "Accepted finish IPC is not physical completion");
     assert.equal(document.querySelector('[aria-label="校准方案名称"]'), null);
     await poll({ type: "registration_changed", scale: 1, rotation_deg: 0, matrix }, stopped, idle);
     assert.equal(button("完成并应用").disabled, false);

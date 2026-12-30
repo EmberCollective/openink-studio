@@ -28,12 +28,6 @@ export function markCompletedStroke(written: ReadonlySet<string>, orderedIds: re
   return next;
 }
 
-export function replacePendingStrokes<T extends Drawing>(document: T, replacement: Drawing, written: ReadonlySet<string>): T {
-  const completed = document.strokes.flatMap((_, index) => written.has(document.strokeIds?.[index] || "") ? [index] : []);
-  const pending = ensureStrokeIds(replacement);
-  return { ...document, strokes: [...completed.map((index) => document.strokes[index]), ...pending.strokes], strokeIds: [...completed.map((index) => document.strokeIds![index]), ...pending.strokeIds!], strokeOwners: [...completed.map((index) => document.strokeOwners?.[index] || ""), ...(pending.strokeOwners || pending.strokes.map(() => ""))], ...(document.strokeGroups ? { strokeGroups: [...completed.map((index) => document.strokeGroups![index] ?? 0), ...pending.strokes.map(() => 0)] } : {}) };
-}
-
 export function resetWrittenSelection(written: ReadonlySet<string>, document: Drawing, selection: number[]): Set<string> {
   const next = new Set(written);
   for (const index of selection) {

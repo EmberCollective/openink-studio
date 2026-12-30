@@ -130,7 +130,10 @@ pub(crate) fn load(path: &Path) -> Result<GlyphFont, String> {
 }
 pub fn list_fonts() -> Result<Vec<GlyphFontSummary>, String> {
     let mut fonts = list_at(&directory()?)?;
-    fonts.extend(crate::inkfont::inkfont_list()?.into_iter().map(|f| GlyphFontSummary { name:f.name, path:f.path, characters:f.characters }));
+    fonts.extend(crate::inkfont::list_managed()?.into_iter().map(|mut f| {
+        f.characters.sort_unstable();
+        GlyphFontSummary { name:f.name, path:f.path, characters:f.characters }
+    }));
     Ok(fonts)
 }
 fn list_at(dir: &Path) -> Result<Vec<GlyphFontSummary>, String> {
@@ -306,6 +309,7 @@ fn save_at(
     Ok(summary(&font, &path))
 }
 
+#[cfg(test)]
 pub fn compose(
     path: &Path,
     text: &str,
@@ -315,20 +319,10 @@ pub fn compose(
     width_mm: f64,
     height_mm: f64,
 ) -> Result<Document, String> {
-    compose_jittered(path, text, size_mm, spacing_mm, rows, width_mm, height_mm, crate::model::TextJitter::default())
-}
-
-pub fn compose_jittered(
-    path: &Path,
-    text: &str,
-    size_mm: f64,
-    spacing_mm: f64,
-    rows: usize,
-    width_mm: f64,
-    height_mm: f64,
-    jitter: crate::model::TextJitter,
-) -> Result<Document, String> {
-    compose_jittered_space(path, text, size_mm, spacing_mm, None, rows, width_mm, height_mm, jitter)
+    compose_jittered_space_groups(
+        path, text, size_mm, spacing_mm, None, rows, width_mm, height_mm,
+        crate::model::TextJitter::default(), None, None,
+    ).map(|(document, _)| document)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -483,22 +477,6 @@ pub fn compose_jittered_space_groups(
         height_mm,
         strokes,
     }, groups))
-}
-
-/// 兼容旧调用：只取文档，丢弃字符分组。
-pub fn compose_jittered_space(
-    path: &Path,
-    text: &str,
-    size_mm: f64,
-    spacing_mm: f64,
-    space_mm: Option<f64>,
-    rows: usize,
-    width_mm: f64,
-    height_mm: f64,
-    jitter: crate::model::TextJitter,
-) -> Result<Document, String> {
-    compose_jittered_space_groups(path, text, size_mm, spacing_mm, space_mm, rows, width_mm, height_mm, jitter, None, None)
-        .map(|(document, _)| document)
 }
 
 #[cfg(test)]

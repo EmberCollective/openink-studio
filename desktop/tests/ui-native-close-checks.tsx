@@ -32,13 +32,13 @@ export async function run() {
   };
   function Harness({ blocked = false, draft = false }: { blocked?: boolean; draft?: boolean }) {
     const [value, setValue] = useState(0), [path, setPath] = useState("");
-    const files = useProjectFiles({ snapshot: { current_page: value } as Project, path, onPath: setPath, blocked: blocked || draft, closeBlocked: blocked, closeWarning: draft ? "图片背景设置尚未完成" : "", desktop: true,
+    const files = useProjectFiles({ snapshot: { current_page: value, pages: [{ document: { strokes: [[{ x: 0, y: 0 }, { x: 1, y: 1 }]] }, background: null }] } as Project, path, onPath: setPath, blocked: blocked || draft, closeBlocked: blocked, closeWarning: draft ? "图片背景设置尚未完成" : "", desktop: true,
       onSave: async () => { if (failWrite) throw new Error("write failed"); writes++; }, onOpen: async () => {}, onNew: async () => {}, onMessage: (message, error) => { if (error) errors.push(message); } });
     return <><button onClick={() => setValue(v => v + 1)}>Edit</button><WindowControls desktop onError={message => errors.push(message)} />{files.confirmation}</>;
   }
   let root = createRoot(document.getElementById("root")!);
   const render = async (blocked = false, draft = false) => { await act(async () => root.render(<Harness blocked={blocked} draft={draft} />)); };
-  const click = async (name: string) => { const button = [...document.querySelectorAll("button")].find(b => b.textContent === name || b.getAttribute("aria-label") === name); assert.ok(button, name); await act(async () => button.click()); };
+  const click = async (name: string) => { const button = [...document.querySelectorAll("button")].find(b => b.textContent === name || b.getAttribute("aria-label") === name); assert.ok(button, name); await act(async () => { button.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })); button.click(); }); };
   const reset = async () => { await act(async () => root.unmount()); root = createRoot(document.getElementById("root")!); await render(); };
   try {
     await render(); await click("关闭窗口");

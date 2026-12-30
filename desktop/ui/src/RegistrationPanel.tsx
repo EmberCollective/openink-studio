@@ -1,3 +1,4 @@
+import { WorkbenchAction } from "./WorkbenchAction";
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Crosshair } from "lucide-react";
 import { registrationMatrix, validRegistrationPoints, type Registration } from "./coordinateGeometry";
@@ -162,20 +163,12 @@ export function useRegistrationController({
       : stage === "second" || stage === "capturing" || stage === "movingThird" || (stage === "finishing" && !threePoints)
         ? 2
         : 1;
-  const statusHint =
-    stage === "second"
-      ? "点动对齐定位点 2，完成后点击下方确认"
-      : stage === "third"
-        ? "点动对齐定位点 3，完成后点击下方确认"
-        : active
-          ? "等待设备完成定位与抬笔…"
-          : "点动对准定位点 1，然后点击下方确认";
 
   return {
     points, threePoints, setThreePoints, showPoints, setShowPoints,
     stage, setStage, active, valid, ready, positioning, editLocked,
     preserveScale, registration, scaleX, scaleY, distanceMm, scene,
-    totalSteps, currentStep, statusHint,
+    totalSteps, currentStep,
     first, captureSecond, finish, cancel, updatePointCoordinate,
   };
 }
@@ -186,23 +179,17 @@ export function RegistrationPrimaryButton({ controller }: { controller: Registra
   const { stage, threePoints, ready, positioning, valid, active, first, captureSecond, finish } = controller;
   if (stage === "second") {
     return (
-      <button className="button primary full start-button" disabled={!ready || positioning} onClick={threePoints ? captureSecond : finish}>
-        {threePoints ? "已对齐第二点，确认并移向第三点" : "已对齐第二点，完成校准"}
-      </button>
+      <WorkbenchAction
+        action={threePoints ? "toThird" : "finishSecond"}
+        disabled={!ready || positioning}
+        onClick={threePoints ? captureSecond : finish}
+      />
     );
   }
   if (stage === "third") {
-    return (
-      <button className="button primary full start-button" disabled={!ready || positioning} onClick={finish}>
-        已对齐第三点，完成校准
-      </button>
-    );
+    return <WorkbenchAction action="finishThird" disabled={!ready || positioning} onClick={finish} />;
   }
-  return (
-    <button className="button primary full start-button" disabled={!ready || !valid || active} onClick={first}>
-      已对齐第一点，确认并移向第二点
-    </button>
-  );
+  return <WorkbenchAction action="toSecond" disabled={!ready || !valid || active} onClick={first} />;
 }
 
 export function RegistrationSettingsPanel({
@@ -289,41 +276,4 @@ export function RegistrationSettingsPanel({
       </button>
     </div>
   );
-}
-
-export function RegistrationPanel(props: RegistrationProps) {
-  const controller = useRegistrationController(props);
-  const {
-    points, threePoints, setThreePoints, showPoints, setShowPoints,
-    setStage, active, valid, positioning, editLocked, preserveScale,
-    registration, scaleX, scaleY, distanceMm, scene, totalSteps, currentStep,
-    statusHint, cancel, updatePointCoordinate,
-  } = controller;
-  return <div className="calibration-controls registration-panel">
-    <div className="registration-step-bar">
-      <span className="registration-step-count">第 {currentStep} / {totalSteps} 步</span>
-      <span className="registration-step-mode">{threePoints ? "三点校准" : "两点校准"}</span>
-    </div>
-    <p className="field-note registration-step-hint" role={active ? "status" : undefined}>{statusHint}</p>
-    {!valid && <p role="alert" className="field-note">{threePoints ? "三点须在纸面内，第 2、3 点距第 1 点至少 100 mm，夹角须远离共线（正弦至少 0.15）。" : "两点须位于纸面内，间距至少 100 mm。"}</p>}
-    {RegistrationPrimaryButton({ controller })}
-    {active && <button className="button full" disabled={positioning} onClick={cancel}>退出校准</button>}
-    <details className="sub-fold registration-settings-fold">
-      <summary><span>校准参数与坐标</span><ChevronRight className="reg-chevron" size={13} /></summary>
-      <div className="sub-fold-body">
-        <label className="paper-field">校准方式<select className="text-input" aria-label="校准方式" value={threePoints ? "three" : "two"} disabled={active || editLocked} onChange={e => { setThreePoints(e.target.value === "three"); setStage("idle"); }}><option value="two">{preserveScale ? "两点 · 保留比例，校正旋转" : "两点 · 等比缩放与旋转"}</option><option value="three">三点 · 横纵独立缩放与旋转</option></select></label>
-        <Toggle label="显示校准点" checked={showPoints} onChange={setShowPoints} />
-        <div className={`registration-distance ${valid ? "" : "invalid"}`}>两点间距 <strong>{distanceMm.toFixed(1)} mm</strong><span>至少 100 mm</span></div>
-        <details className="sub-fold registration-coordinate-details">
-          <summary><span>定位点坐标</span><span className="sub-fold-meta">精确输入<ChevronRight className="reg-chevron" size={13} /></span></summary>
-          <div className="sub-fold-body">
-            <fieldset disabled={active || editLocked} className="calibration-grid">
-              {points.map((point, index) => Object.values(scene.point({ x: point[0], y: point[1] })).map((value, axis) => <label key={`${index}-${axis}`}>第{index + 1}点 {axis === 0 ? "X" : "Y"}<DraftNumberInput className="text-input" aria-label={`第${index + 1}点${axis === 0 ? "X" : "Y"}`} type="number" step="0.1" value={Number(value.toFixed(4))} onChange={e => updatePointCoordinate(index, axis as 0 | 1, Number(e.target.value))} /></label>))}
-            </fieldset>
-          </div>
-        </details>
-        <p className="field-note">{registration.matrix ? `横向比例 ${scaleX.toFixed(6)} · 纵向比例 ${scaleY.toFixed(6)}` : `当前比例 ${registration.scale.toFixed(6)}`} · 旋转 {registration.rotation_deg.toFixed(3)}°</p>
-      </div>
-    </details>
-  </div>;
 }

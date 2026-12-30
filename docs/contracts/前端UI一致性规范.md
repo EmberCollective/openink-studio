@@ -6,14 +6,23 @@
 
 写界面前先查找现有同类控件及其调用处。已有组件直接复用；多个页面需要同一控件时提取现有实现，不复制成不同版本。不为单个面板再建一套颜色、圆角、控件尺寸或焦点样式。
 
-| 元素 | 统一实现 | 使用要求 |
+## 控件选用表
+
+`npm --prefix desktop run lint:controls` 按组件来源、控件类型、类名组合和使用场景检查。代码清单见 [control-catalog.mjs](../../desktop/scripts/control-catalog.mjs)。新增交互先从下表选用。新增类别须说明差异，同步更新表、清单和允许与拒绝的测试用例。不要复制现有控件改名，或用点击事件把通用容器改作按钮。
+
+| 使用场景 | 复用实现 | 状态与边界 |
 | --- | --- | --- |
-| 开关 | `desktop/ui/src/Toggle.tsx` | 统一 `.toggle-row` / `.switch`，文字在左、开关在右。不得用裸 checkbox 替代同类开关；保留 `aria-pressed` 和键盘操作。 |
-| 操作按钮 | `styles.css` 的 `.button` 及现有变体 | 复用常规、主操作和图标按钮样式；同级操作尺寸一致。不能为新面板单独重定义按钮圆角/字体。 |
-| 数值输入 | `DraftNumberInput.tsx` | 输入期间保留草稿，失焦后提交和校验；按所在表单复用 `.text-input` 或已有数值输入布局，不实时钳制用户输入。 |
-| 文本输入、下拉框 | `.text-input`、全局 `select` | 保持既有边框、背景、字体、禁用和焦点状态。 |
-| 辅助说明 | `.field-note` | 简短说明操作结果及必要限制，避免重复说明和大段技术实现。 |
-| 可展开详情 | 现有 `details/summary` 样式 | 常用操作直接可见，精确坐标等低频字段默认折叠；展开不能丢失数据。 |
+| 连接与断开设备 | `WorkbenchAction` 的 `connect`、`disconnect` | 连接使用主色，断开使用普通色。无串口、连接中和任务锁定的条件由调用处判断。任务提示中的“连接设备”只切换到设备页，保留文字入口。 |
+| 插入文字或文件 | `WorkbenchAction` 的 `insertText`、`insertFile` | 素材栏底部只有一个插入入口。忙碌时显示进度并禁用。 |
+| 开始、继续和暂停书写 | `WorkbenchAction` 的 `start`、`resume`、`pause` | 开始与继续使用主色，暂停保留浅色提示。禁止通过样式绕开就绪检查。停止保留独立操作。 |
+| 开始校准与逐点确认 | `calibrate` 和 `RegistrationPrimaryButton` 内的 `toSecond`、`toThird`、`finishSecond`、`finishThird` | 全部由 `WorkbenchAction` 渲染。每个步骤仍由原控制器决定可用性和执行动作。 |
+| 普通命令、弹窗确认和删除 | `.button`、`.button.primary`、`.button.danger` | `.full` 只表示占满宽度，`.small` 用于紧凑位置。含下一级内容的入口用 `.button.full.action-tile`。 |
+| 工具栏图标、文字入口 | `.icon-button`、`.text-button` | 图标操作需提供可访问名称。状态切换使用 `aria-pressed`，保留键盘焦点。 |
+| 开关与多选 | `Toggle`、登记的原生复选框 | 设置开关用 `.toggle-row` 和 `.switch`。原生复选框仅用于既有的多选列表及线路选项。 |
+| 数值和单位 | `DraftNumberInput`、`NumberField`、`CanvasNumber`、`NumericEdit` | 允许输入中间值，失焦后提交校验。组合框由外层画边，单位与输入值共用一个轮廓。 |
+| 文本、下拉及互斥选择 | `Field`、`.text-input`、`select`、`.segmented` | 多行文字复用 `textarea.text-input`。同组互斥操作复用分段选择。 |
+| 说明、折叠和分页 | `.field-note`、`Section`、`.sub-fold`、`PageNavigation` | 读数和说明不做按钮。折叠保留输入状态，分页使用同一个入口。 |
+| 字库、导入与字体规则 | `CharacterCard`、`CharacterGrid`、`VariantList`、`InkConfirm`、`SingleRangeSlider`、`DualRangeSlider` | 字形、页码缩略图和模板是可选项，沿用 4 px。专用列表、滑块与确认框限定在相应模块。 |
 | 画布选择 | `CanvasEditing.tsx` | 单击选一笔；双击选同一素材（整字）的全部笔画；Shift 拖拽/单击加选、Alt 拖拽/单击减选；无修饰键拖拽时点中笔画为移动、点空白为框选。选中结果与移动、缩放、旋转、删除、复制共用同一 selection。 |
 | 画布手柄 | SVG 手柄与现有坐标变换 | 保持屏幕可点击尺寸。定位点中心透明、编号旁置，禁止遮挡底稿；取消 SVG 默认大黑框，但保留局部可见键盘焦点。 |
 | 局部放大窗 | `RegistrationHandles.tsx` | 复用画布内容，中心必须是实际定位点；不引入独立坐标映射，不发送机器指令。 |
@@ -21,6 +30,37 @@
 共享样式入口是 `desktop/ui/src/styles.css`。局部 CSS 只处理专属布局，优先移除与全局样式冲突的覆盖。修改共享组件须检查所有调用处。
 
 侧栏内独立功能块（包括背景向导、选区属性空态）统一复用 `.section` 的内边距，左右留白为 16px；不能直接把表单或标题贴在侧栏边缘，也不要在局部样式中将横向内边距清零。
+
+## 侧边栏文字层级
+
+左右侧栏共用 `desktop/ui/src/workbench.css` 的四档字号。宽窗和窄窗保持同一层级。空间不足时先调整布局，主标题不得小于或等于分组标题。
+
+| 内容 | 字号变量 | 字号 / 行高 | 字重 |
+| --- | --- | --- | --- |
+| 左栏“素材”“画板”及右栏顶部标签 | `--sidebar-title` | 14 / 20 px | 左栏主标题、选中标签 600，未选标签 500 |
+| “纸张背景”“版面设置”“任务控制”“选区变换”等分组标题 | `--sidebar-section` | 13 / 18 px | 600 |
+| 字段名、开关文字、二级折叠标题 | `--sidebar-label` | 12 / 16 px | 普通字段 400，二级折叠标题 500 |
+| 字数、协议说明、提示文字与分组附注 | `--sidebar-note` | 11 / 16 px | 400 |
+
+左栏首项用 `h2.sidebar-heading`，右栏首项用 `nav.workspace-tabs`，由按钮的 `aria-pressed` 标记当前页。分组复用 `Section`，标题放在 `.section-heading` 的第一个 `span` 中，附注放在 `.section-aside`。输入框、按钮及状态徽标沿用各自控件规范。
+
+`npm --prefix desktop run lint:typography` 检查角色、字号变量、行高和字重，拒绝局部重写、内联样式及窄窗覆盖。`lint:workbench` 检查标题所在的结构。验收时对照“画板”和“纸张背景”，同时检查窄窗“设备控制”能否单行完整显示。
+
+## 配色、边角与滚动条
+
+- `npm --prefix desktop run lint:colors` 按 CSS 规则、内联样式对象或 SVG 元素核对颜色用途和组合。允许集合在 `desktop/scripts/color-combinations.txt`，取自 PR #11 的 `738af5c`。新用法须复用现有组合，不能把已有的前景色、背景色和边框色任意重组。检查不会自动扩充允许集合。
+- `npm --prefix desktop run lint:radii` 检查圆角变量、简写、单角和内联样式。按 [unslop](https://heydamir.design/unslop)（Damir Sokolovsky，CC BY 4.0）区分控件与容器。全应用的矩形按钮、菜单项、输入、下拉、分段选项和可点击缩略图统一用 `var(--radius-sm)`，固定为 4 px。参考 [VS Code 按钮](https://github.com/microsoft/vscode/blob/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/src/vs/base/browser/ui/button/button.css#L7-L13)。独立非交互卡片为 12–16 px，浮层和窗口为 14–20 px。
+- 例外按轮廓限定。紧贴窗口边缘的系统操作按钮及下划线标签页用直角，保留连续的底边和完整点击区域。贴边指示条只圆外露两角。开关保留胶囊轨道，滑钮、拖动点和状态圆点保持圆形，以便识别。原生复选框及系统原生部件保留平台外观。
+- `npm --prefix desktop run lint:spacing` 约束首页组件及段落间距，使用 `--space-1` 至 `--space-4`。标签到输入框、相邻工具用 4 px，横向控件和紧凑操作组用 8 px，普通段落和表单组用 12 px，侧栏内边距用 16 px。数值网格行距 12 px，列距 8 px。段落外边距归零，由父容器的 `gap` 控制，避免叠加。参考 [VS Code 欢迎视图的段落间距](https://github.com/microsoft/vscode/blob/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/src/vs/workbench/browser/parts/views/media/views.css#L116-L123)，本项目取 12 px。拼接式标签页允许零间距，面板净距单独定义。
+- 工作台采用双侧圆角。参考 VS Code 1.151.1 的[尺寸定义](https://github.com/microsoft/vscode/blob/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/src/vs/platform/theme/common/sizes/baseSizes.ts#L91-L122)和[面板规则](https://github.com/microsoft/vscode/blob/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/src/vs/platform/theme/common/sizes/semanticSizes.ts#L10-L45)。OpenInk 沿用 8 px 圆角和 1 px 描边，将面板净间距从参考值 4 px 收窄到 2 px。左侧组合、画布、右侧属性栏共用 `.workbench-pane`、`--radius-lg` 和 `--border`。面板间与工作区四周使用同一个 `--workbench-gap`。收起侧栏后不留空栏。
+- `npm --prefix desktop run lint:workbench` 检查工作台结构、分隔线、圆角与间距。侧栏表单、可折叠内容和底部操作栏左右各留 16 px。滚动条占用的宽度计入这 16 px，禁止再用 `scrollbar-gutter: stable` 给侧栏额外占位。滚动区域至少保留 4 px 供键盘焦点显示。检查窄窗、宽窗和侧栏展开时，文字框与底部按钮两端是否对齐。
+- 工作台主操作统一高 36 px，字号 13 px，图标 15 px。左下设置、插入和右侧主操作共用 52 px 操作行。操作行有 1 px 上边线，设置按钮下方预留 (52 − 1 − 36) / 2 = 7.5 px。活动栏按钮内边距为零，保证图标在不同 WebView 中居中。验收时同时核对按钮和图标的中心线。
+- `lint:radii` 同时检查卡片的行距和列距。字符网格与导入页缩略图用 8 px，写法列表与设置卡片用 12 px，转换对比和字包的字符、写法两栏用 16 px。窗口宽度不超过 1100 px 时字包两栏改用 12 px，叠为一列后沿用。新增同类卡片组时在 `lint-radii.mjs` 的 `cardGroups` 登记对应档位并补充测试。
+- 活动栏与素材栏同属左侧组合，贴合处为直角。素材或画板栏沿起始侧绘制一条 1 px 实线，与外框上下相接，不留缺口，收起后随栏隐藏。左右并排的独立面板用各自的圆角外框和面板净距区分。各栏标题只绘下边，固定操作区只绘上边。仅内部横向长分隔线左右各留 4 px，完整外框和随正文内缩的短线保持原有边界。只有同页前面有可见分组时才绘制下一组的上边线。空态、末组下方和隐藏页之间不画线。整窗标题栏与底栏不再叠加分隔线，底栏贯穿窗口。控件与贴边标记按自身角色处理，独立卡片之间沿整条边保留间距。参考 [Fluent 2 的边角指引](https://fluent2.microsoft.design/shapes/)。
+- 窗口外轮廓由 `desktop/src/window_frame.rs` 控制。macOS 普通窗口在原生内容层裁切 14 pt，最大化或全屏时取消裁切。Windows 11 通过 [DWM 系统圆角偏好](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners) 请求圆角，具体形状由系统决定。WebView 不再绘制第二层窗口边框。
+- 非控件的同心嵌套优先满足 `内圆角 = max(4px, 外圆角 − 内边距)`。检查根据元素、类名、直接子选择器和明确的内边距判断。复杂选择器、运行时级联和实际嵌套关系仍需在渲染结果中核对。
+- `npm --prefix desktop run lint:scrollbars` 要求 `styles.css` 统一引入 `scrollbars.css`。横纵轨道均为 10 px，滑块可见宽度 6 px，两侧各留 2 px。常态、悬停、拖动依次使用现有的 `--border`、`--text-muted`、`--text-primary`，交互时宽度不变。局部仅按布局需要设置 `scrollbar-gutter`。强制配色模式交给系统。参考 [VS Code 滚动条状态](https://code.visualstudio.com/api/references/theme-color#scrollbar-control)。
+- 在最小、常用和宽窗口中展开及收起侧栏，检查分隔线、四角露底、滑块悬停和按下，再拖动至末端并松开，检查颜色还原与内容可达性。
 
 ## 功能区域
 

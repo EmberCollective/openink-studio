@@ -29,12 +29,14 @@ mod stroke_refine;
 mod stroke_tip;
 mod stroke_variation;
 mod templates;
+mod window_frame;
 
 fn main() {
     if runtime_checks::run_if_requested() {
         return;
     }
     tauri::Builder::default()
+        .setup(window_frame::setup)
         .plugin(tauri_plugin_dialog::init())
         .manage(commands::Backend::new())
         .invoke_handler({
@@ -76,6 +78,8 @@ fn main() {
             commands::list_glyph_fonts,
             commands::save_glyph,
             commands::glyph_font_document,
+            inkfont::inkfont_variants, inkfont::inkfont_change, inkfont::inkfont_forget_undo,
+            inkfont::inkfont_import_summary,
             inkfont::inkfont_list, inkfont::inkfont_load, inkfont::inkfont_save,
             inkfont::inkfont_import, inkfont::inkfont_export, inkfont::inkfont_delete,
             inkfont::inkfont_normalize_baseline, inkfont::inkfont_convert_legacy

@@ -203,7 +203,7 @@ mod tests {
         tauri::async_runtime::block_on(async {
             let package = crate::inkfont::InkPackage { format:"openink-font".into(), version:1, id:String::new(), name:"离线集成测试".into(), revision:0, variants:vec![first.clone()], font_id: None, v1_state: None };
             let saved = crate::inkfont::inkfont_save(package).await.unwrap();
-            let mut latest = crate::inkfont::inkfont_load(saved.id.clone()).unwrap();
+            let mut latest = crate::inkfont::inkfont_load(saved.id.clone()).await.unwrap();
             let mut second = first.clone(); second.id = "second-writing".into();
             second.strokes[0][0].x += 0.01;
             latest.variants.push(second);
@@ -215,8 +215,8 @@ mod tests {
             let document = crate::commands::glyph_font_document(output, "见见见".into(), 10., 1., 1, 210., 297., None, None, None, None).await.unwrap();
             assert_eq!(document.document.strokes.len(), first.strokes.len() * 3);
             assert!(document.document.strokes.iter().flatten().all(|p| p.x.is_finite() && p.y.is_finite()));
-            crate::inkfont::inkfont_delete(saved.id, saved.revision).unwrap();
-            crate::inkfont::inkfont_delete(imported.id, imported.revision).unwrap();
+            crate::inkfont::inkfont_delete(saved.id, saved.revision).await.unwrap();
+            crate::inkfont::inkfont_delete(imported.id, imported.revision).await.unwrap();
         });
     }
     #[test]

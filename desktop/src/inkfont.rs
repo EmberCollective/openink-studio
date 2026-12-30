@@ -1,6 +1,7 @@
 //! Portable, bounded `.inkfont` stroke packages conforming to INKFONT.md v1,
 //! with backward-compatible reading and conversion for legacy `openink-font` v1
 //! and `inkstruct_font` 1.0 archives.
+use crate::commands::blocking;
 use crate::{
     glyphs::{Glyph, GlyphFont},
     inkfont_v1::{
@@ -13,7 +14,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fs::{self, File},
     hash::{BuildHasher, Hasher},
     io::Read,
@@ -24,7 +25,7 @@ use std::{
     },
 };
 #[cfg(test)]
-use std::{fs::OpenOptions, io::Write};
+use std::{collections::BTreeSet, fs::OpenOptions, io::Write};
 use zip::ZipArchive;
 #[cfg(test)]
 use zip::{write::SimpleFileOptions, ZipWriter};
@@ -93,12 +94,13 @@ pub struct InkPackage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v1_state: Option<RoundtripState>,
 }
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct InkSummary {
     pub id: String,
     pub name: String,
     pub path: String,
     pub characters: Vec<String>,
+    pub variant_counts: Vec<usize>,
     pub variant_count: usize,
     pub revision: u64,
 }
@@ -261,17 +263,24 @@ fn validate(package: &InkPackage) -> Result<(), String> {
     Ok(())
 }
 fn summary(p: &InkPackage, path: &Path) -> InkSummary {
+    // The manager and its pages use first-occurrence order, including legacy archives.
+    let mut positions = HashMap::new();
+    let mut characters = Vec::new();
+    let mut variant_counts = Vec::new();
+    for v in &p.variants {
+        let position = positions.entry(v.character.as_str()).or_insert_with(|| {
+            characters.push(v.character.clone());
+            variant_counts.push(0);
+            characters.len() - 1
+        });
+        variant_counts[*position] += 1;
+    }
     InkSummary {
         id: p.id.clone(),
         name: p.name.clone(),
         path: path.to_string_lossy().into_owned(),
-        characters: p
-            .variants
-            .iter()
-            .map(|v| v.character.clone())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect(),
+        characters,
+        variant_counts,
         variant_count: p.variants.len(),
         revision: p.revision,
     }
@@ -316,7 +325,7 @@ fn package_from_v1(
     let mut variants = Vec::with_capacity(v1.candidates.len());
     let mut original_glyphs = BTreeMap::new();
 
-    for cand in &v1.candidates {
+    for cand in v1.candidates {
         let glyph_path = format!("glyphs/{}.json", cand.id);
         let glyph_sha = v1.members.get(&glyph_path).map(|m| m.sha256.as_str());
         let editor = editor_entries
@@ -355,7 +364,7 @@ fn package_from_v1(
 
         let preserve_on_export = preserved_export_ids
             .map_or(true, |set| set.contains(&cand.id));
-        if let Ok(raw_str) = String::from_utf8(cand.raw_json.clone()) {
+        if let Ok(raw_str) = String::from_utf8(cand.raw_json) {
             original_glyphs.insert(
                 cand.id.clone(),
                 OriginalGlyphSnapshot {
@@ -367,8 +376,8 @@ fn package_from_v1(
             );
         }
         variants.push(InkVariant {
-            id: cand.id.clone(),
-            character: cand.character.clone(),
+            id: cand.id,
+            character: cand.character,
             width_mm,
             height_mm,
             advance_mm,
@@ -662,22 +671,27 @@ fn write_legacy_openink_package(path: &Path, package: &InkPackage) -> Result<(),
 }
 
 fn read_package(path: &Path) -> Result<InkPackage, String> {
-    match inkfont_v1::detect_format(path)? {
-        DetectedFormat::V1 => {
-            let v1 = inkfont_v1::read_v1_archive(path)?;
-            let id = path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .filter(|s| valid_id(s))
-                .map(str::to_owned)
-                .unwrap_or_else(|| v1.font_id.clone());
-            Ok(package_from_v1(v1, id, 0, None))
+    // Managed packages are normally v1. Its strict reader already checks the
+    // manifest, so avoid opening the ZIP and decoding every member digest twice.
+    let v1 = match inkfont_v1::read_v1_archive(path) {
+        Ok(v1) => v1,
+        Err(error) => {
+            return match inkfont_v1::detect_format(path)? {
+                DetectedFormat::V1 => Err(error),
+                DetectedFormat::LegacyOpenInkV1 => read_legacy_openink_package(path),
+                DetectedFormat::LegacyInkStructV1 => {
+                    Err("该文件为 InkStruct 1.0 旧格式，请通过导入或转换器转换为 v1 .inkfont".into())
+                }
+            };
         }
-        DetectedFormat::LegacyOpenInkV1 => read_legacy_openink_package(path),
-        DetectedFormat::LegacyInkStructV1 => {
-            Err("该文件为 InkStruct 1.0 旧格式，请通过导入或转换器转换为 v1 .inkfont".into())
-        }
-    }
+    };
+    let id = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| valid_id(s))
+        .map(str::to_owned)
+        .unwrap_or_else(|| v1.font_id.clone());
+    Ok(package_from_v1(v1, id, 0, None))
 }
 
 fn write_v1_package_with_options(
@@ -706,11 +720,8 @@ fn write_package(path: &Path, package: &InkPackage) -> Result<(), String> {
 }
 
 fn read_managed_revision(dir: &Path, id: &str) -> Result<Option<u64>, String> {
-    let mp = meta_path(dir, id)?;
-    if mp.exists() {
-        let data = fs::read(&mp).map_err(|e| e.to_string())?;
-        let meta: ManagedMeta = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
-        return Ok(Some(meta.revision));
+    if let Some(rev) = catalog::metadata_revision(dir, id)? {
+        return Ok(Some(rev));
     }
     let path = path_at(dir, id)?;
     if path.exists() {
@@ -743,7 +754,7 @@ fn write_managed_revision(dir: &Path, id: &str, revision: u64) -> Result<(), Str
 
 fn read_managed_package(dir: &Path, id: &str) -> Result<InkPackage, String> {
     let path = path_at(dir, id)?;
-    let rev = read_managed_revision(dir, id)?;
+    let rev = catalog::metadata_revision(dir, id)?;
     if path.exists() {
         let mut p = read_package(&path)?;
         p.id = id.to_owned();
@@ -760,6 +771,7 @@ fn read_managed_package(dir: &Path, id: &str) -> Result<InkPackage, String> {
         if let Some(r) = rev {
             p.revision = r;
         }
+        validate(&p)?;
         return Ok(p);
     }
     Err("字包不存在".into())
@@ -782,7 +794,6 @@ fn save_at(dir: &Path, mut package: InkPackage) -> Result<InkPackage, String> {
     }
     let path = path_at(dir, &package.id)?;
     let dp = draft_path(dir, &package.id)?;
-    validate(&package)?;
     if let Some(old_rev) = read_managed_revision(dir, &package.id)? {
         if package.revision != old_rev {
             return Err("字包已被其他操作修改，请重新打开后再保存".into());
@@ -794,6 +805,7 @@ fn save_at(dir: &Path, mut package: InkPackage) -> Result<InkPackage, String> {
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
 
     if package.variants.is_empty() {
+        validate(&package)?;
         // v1 spec forbids empty index.json; keep empty managed packages as local drafts
         // until at least one glyph is added.
         if let Some(parent) = dp.parent() {
@@ -811,6 +823,7 @@ fn save_at(dir: &Path, mut package: InkPackage) -> Result<InkPackage, String> {
         if path.exists() {
             let _ = fs::remove_file(&path);
         }
+        catalog::remember(dir, &path, &package);
         return Ok(package);
     }
 
@@ -848,12 +861,14 @@ fn save_at(dir: &Path, mut package: InkPackage) -> Result<InkPackage, String> {
     if dp.exists() {
         let _ = fs::remove_file(&dp);
     }
-    Ok(package_from_v1(
+    let saved = package_from_v1(
         verified,
         package.id,
         package.revision,
         Some(&preserved_export_ids),
-    ))
+    );
+    catalog::remember(dir, &path, &saved);
+    Ok(saved)
 }
 
 /// Standalone converter from legacy `openink-font` v1 or `inkstruct_font` 1.0 to unified v1 `.inkfont`.
@@ -957,41 +972,31 @@ pub fn convert_legacy_to_v1(
 /// 排版时最多保留的正向左留白；超出部分视为编辑器画布留白，不参与字距。
 const MAX_LEFT_BEARING: f64 = 0.5;
 
+mod catalog;
+mod changes;
+mod pages;
+#[cfg(test)]
+mod benchmark;
+
 fn list_at(dir: &Path) -> Result<Vec<InkSummary>, String> {
-    if !dir.exists() {
-        return Ok(vec![]);
-    }
     let mut seen = HashSet::new();
     let mut result = vec![];
-    for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
-        let path = entry.map_err(|e| e.to_string())?.path();
-        if path.extension().and_then(|s| s.to_str()) == Some("inkfont") {
+    // Enumerate actual sources, never the cache. A managed ZIP supersedes its draft.
+    let drafts = dir.join("_drafts");
+    for (root, extension) in [(dir, "inkfont"), (drafts.as_path(), "json")] {
+        if !root.exists() {
+            continue;
+        }
+        for entry in fs::read_dir(root).map_err(|e| e.to_string())? {
+            let path = entry.map_err(|e| e.to_string())?.path();
+            if path.extension().and_then(|s| s.to_str()) != Some(extension) {
+                continue;
+            }
             let Some(id) = path.file_stem().and_then(|s| s.to_str()) else {
                 continue;
             };
-            let mut p = read_package(&path)?;
-            p.id = id.to_owned();
-            if let Some(rev) = read_managed_revision(dir, id)? {
-                p.revision = rev;
-            }
-            seen.insert(p.id.clone());
-            result.push(summary(&p, &path));
-        }
-    }
-    let drafts = dir.join("_drafts");
-    if drafts.exists() {
-        for entry in fs::read_dir(drafts).map_err(|e| e.to_string())? {
-            let path = entry.map_err(|e| e.to_string())?.path();
-            if path.extension().and_then(|s| s.to_str()) == Some("json") {
-                let Some(id) = path.file_stem().and_then(|s| s.to_str()) else {
-                    continue;
-                };
-                if seen.contains(id) {
-                    continue;
-                }
-                let p = read_managed_package(dir, id)?;
-                let virtual_path = path_at(dir, id)?;
-                result.push(summary(&p, &virtual_path));
+            if seen.insert(id.to_owned()) {
+                result.push(catalog::entry(dir, id)?);
             }
         }
     }
@@ -999,30 +1004,64 @@ fn list_at(dir: &Path) -> Result<Vec<InkSummary>, String> {
     Ok(result)
 }
 
-#[tauri::command]
-pub fn inkfont_list() -> Result<Vec<InkSummary>, String> {
+// Serialize rebuilds with mutations, including startup and manager lists racing
+// to index the same library. All callers run on the blocking worker pool.
+pub(crate) fn list_managed() -> Result<Vec<InkSummary>, String> {
+    let _guard = LOCK.lock().map_err(|_| "字包写入锁不可用")?;
     list_at(&directory()?)
 }
+
 #[tauri::command]
-pub fn inkfont_load(id: String) -> Result<InkPackage, String> {
-    read_managed_package(&directory()?, &id)
+pub async fn inkfont_list() -> Result<Vec<InkSummary>, String> {
+    blocking(list_managed).await
 }
+
+#[tauri::command]
+pub async fn inkfont_variants(id: String, revision: u64, requests: Vec<(String, usize)>) -> Result<Vec<InkVariant>, String> {
+    blocking(move || {
+        let _guard = LOCK.lock().map_err(|_| "字包写入锁不可用")?;
+        pages::read(&directory()?, &id, revision, &requests)
+    }).await
+}
+
+#[tauri::command]
+pub async fn inkfont_change(id: String, revision: u64, change: changes::Change) -> Result<InkSummary, String> {
+    blocking(move || {
+        let _guard = LOCK.lock().map_err(|_| "字包写入锁不可用")?;
+        let mut undo = changes::UNDO.lock().map_err(|_| "字包撤销状态不可用")?;
+        changes::apply(&directory()?, &id, revision, change, &mut undo)
+    }).await
+}
+
+#[tauri::command]
+pub async fn inkfont_forget_undo(id: String, revision: u64) -> Result<(), String> {
+    blocking(move || changes::forget(&directory()?, &id, revision)).await
+}
+
+#[tauri::command]
+pub async fn inkfont_load(id: String) -> Result<InkPackage, String> {
+    blocking(move || {
+        let _guard = LOCK.lock().map_err(|_| "字包写入锁不可用")?;
+        read_managed_package(&directory()?, &id)
+    }).await
+}
+
 #[tauri::command]
 pub async fn inkfont_save(package: InkPackage) -> Result<InkPackage, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         let _guard = LOCK.lock().map_err(|_| "字包写入锁不可用")?;
         save_at(&directory()?, package)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }).await
 }
+fn vertical_bounds(strokes: &[Stroke]) -> (f64, f64) {
+    strokes.iter().flatten().fold((f64::INFINITY, f64::NEG_INFINITY),
+        |(lo, hi), p| (lo.min(p.y), hi.max(p.y)))
+}
+
 /// 把字形底部对齐到基准线（字面高度的 75%）所需的垂直位移。
 /// 笔画坐标 y 向下。为保住手写特征，小符号、下伸字母与偏旁部首（位移过大）保持原位。
 fn baseline_shift(strokes: &[Stroke], character: &str, height_mm: f64, max_shift: f64) -> f64 {
-    let mut ys: Vec<f64> = strokes.iter().flatten().map(|p| p.y).collect();
-    if ys.is_empty() { return 0.; }
-    ys.sort_by(|a, b| a.total_cmp(b));
-    let (min, max) = (ys[0], ys[ys.len() - 1]);
+    let (min, max) = vertical_bounds(strokes);
     if max - min < 4. { return 0.; }
     if matches!(character.chars().next(), Some('g' | 'p' | 'q' | 'y' | 'j')) { return 0.; }
     let delta = height_mm * crate::model::FONT_BASELINE_RATIO - max;
@@ -1033,26 +1072,24 @@ fn baseline_shift(strokes: &[Stroke], character: &str, height_mm: f64, max_shift
 /// max_shift_mm 限制单次平移幅度，避免把偏旁部首硬拉到基线；缺省 3mm。
 #[tauri::command(rename_all = "snake_case")]
 pub async fn inkfont_normalize_baseline(id: String, max_shift_mm: Option<f64>) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         let limit = max_shift_mm.filter(|v| v.is_finite() && *v > 0. && *v <= 10.).unwrap_or(3.);
         let _guard = LOCK.lock().map_err(|_| "字包写入锁不可用")?;
         let dir = directory()?;
         let path = path_at(&dir, &id)?;
-        let original = fs::read(&path).map_err(|e| format!("无法读取原字包：{e}"))?;
         let backup_dir = dir.join("_baseline_backup");
         fs::create_dir_all(&backup_dir).map_err(|e| format!("无法建立备份目录：{e}"))?;
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default().as_millis();
         let backup = backup_dir.join(format!("{id}-{stamp}.inkfont"));
-        fs::write(&backup, &original).map_err(|e| format!("备份原字包失败，未修改：{e}"))?;
+        fs::copy(&path, &backup).map_err(|e| format!("备份原字包失败，未修改：{e}"))?;
         let mut package = read_managed_package(&dir, &id)?;
         let (mut adjusted, mut skipped, mut max_shift, mut total_shift) = (0usize, 0usize, 0f64, 0f64);
         for variant in &mut package.variants {
             let shift = baseline_shift(&variant.strokes, &variant.character, variant.height_mm, limit);
             let (canvas_y, canvas_h) = variant.canvas.as_ref()
                 .map(|c| (c.y, c.height)).unwrap_or((0., variant.height_mm));
-            let ys: Vec<f64> = variant.strokes.iter().flatten().map(|p| p.y).collect();
-            let (lo, hi) = (ys.iter().cloned().fold(f64::INFINITY, f64::min), ys.iter().cloned().fold(f64::NEG_INFINITY, f64::max));
+            let (lo, hi) = vertical_bounds(&variant.strokes);
             if shift.abs() <= 1e-6 || lo + shift - canvas_y < -1e-8 || hi + shift - canvas_y > canvas_h + 1e-8 {
                 skipped += 1; continue;
             }
@@ -1074,11 +1111,10 @@ pub async fn inkfont_normalize_baseline(id: String, max_shift_mm: Option<f64>) -
         }))
     })
     .await
-    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn inkfont_import(path: String) -> Result<InkPackage, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         let mut p = read_import(Path::new(&path))?;
         p.id = String::new();
         p.revision = 0;
@@ -1086,7 +1122,12 @@ pub async fn inkfont_import(path: String) -> Result<InkPackage, String> {
         save_at(&directory()?, p)
     })
     .await
-    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn inkfont_import_summary(path: String) -> Result<InkSummary, String> {
+    let imported = inkfont_import(path).await?;
+    Ok(summary(&imported, &path_at(&directory()?, &imported.id)?))
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -1095,12 +1136,11 @@ pub async fn inkfont_convert_legacy(
     dst: String,
     full_precision: Option<bool>,
 ) -> Result<ConversionReport, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         let _guard = LOCK.lock().map_err(|_| "字包写入锁不可用")?;
         convert_legacy_to_v1(Path::new(&src), Path::new(&dst), !full_precision.unwrap_or(false))
     })
     .await
-    .map_err(|e| e.to_string())?
 }
 
 fn read_import(path: &Path) -> Result<InkPackage, String> {
@@ -1198,9 +1238,9 @@ fn convert_gfont(path: &Path) -> Result<InkPackage, String> {
 }
 #[tauri::command]
 pub async fn inkfont_export(id: String, path: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         let _guard = LOCK.lock().map_err(|_| "字包写入锁不可用")?;
-        let p = inkfont_load(id)?;
+        let p = read_managed_package(&directory()?, &id)?;
         if p.variants.is_empty() {
             return Err("空字包不包含字形，请先添加至少一个字形后再导出 .inkfont".into());
         }
@@ -1216,21 +1256,23 @@ pub async fn inkfont_export(id: String, path: String) -> Result<(), String> {
         .map(|_| ())
     })
     .await
-    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-pub fn inkfont_delete(id: String, revision: u64) -> Result<(), String> {
+pub async fn inkfont_delete(id: String, revision: u64) -> Result<(), String> {
+    blocking(move || delete_at(&directory()?, &id, revision)).await
+}
+
+fn delete_at(dir: &Path, id: &str, revision: u64) -> Result<(), String> {
     let _guard = LOCK.lock().map_err(|_| "字包写入锁不可用")?;
-    let dir = directory()?;
-    let Some(current_rev) = read_managed_revision(&dir, &id)? else {
+    let Some(current_rev) = read_managed_revision(dir, id)? else {
         return Err("字包不存在".into());
     };
     if current_rev != revision {
-        return Err("字包已改变，请刷新后重试".into());
+        return Err("字包已改变，请重新打开字库后重试".into());
     }
-    let path = path_at(&dir, &id)?;
-    let dp = draft_path(&dir, &id)?;
-    let mp = meta_path(&dir, &id)?;
+    let path = path_at(dir, id)?;
+    let dp = draft_path(dir, id)?;
+    let mp = meta_path(dir, id)?;
     if path.exists() {
         fs::remove_file(&path).map_err(|e| e.to_string())?;
     }
@@ -1240,7 +1282,8 @@ pub fn inkfont_delete(id: String, revision: u64) -> Result<(), String> {
     if mp.exists() {
         let _ = fs::remove_file(&mp);
     }
-    Ok(())
+    let _ = fs::remove_file(pages::path(dir, id));
+    changes::forget(dir, id, revision)
 }
 pub(crate) fn load_font(path: &Path) -> Result<GlyphFont, String> {
     let p = read_package(path)?;
@@ -1248,7 +1291,10 @@ pub(crate) fn load_font(path: &Path) -> Result<GlyphFont, String> {
     let mut variants: BTreeMap<String, Vec<Glyph>> = BTreeMap::new();
     for v in p.variants {
         // Tighten only the layout copy; archives/editor coordinates and vertical metrics stay intact.
-        let mut glyph = v.glyph();
+        let mut glyph = Glyph {
+            width_mm: v.width_mm, height_mm: v.height_mm,
+            advance_mm: v.advance_mm, strokes: v.strokes,
+        };
         // 编辑器里靠右书写的字形带着很大的正向左留白；排版时最多保留 0.5mm，
         // 否则该字与前后字之间会出现明显空隙（老字 minX=0，行为不变）。
         let (mut minx, mut maxx) = (f64::INFINITY, f64::NEG_INFINITY);
@@ -1275,7 +1321,7 @@ pub(crate) fn load_font(path: &Path) -> Result<GlyphFont, String> {
             .entry(v.character.clone())
             .or_insert_with(|| glyph.clone());
         variants
-            .entry(v.character.clone())
+            .entry(v.character)
             .or_default()
             .push(glyph);
     }

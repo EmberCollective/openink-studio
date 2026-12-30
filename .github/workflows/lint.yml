@@ -1,0 +1,39 @@
+name: Lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/ui/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop -> target
+      - run: npm --prefix desktop/ui ci
+      - run: python -m pip install ruff==0.17.8 vulture==2.16
+      - run: npm --prefix desktop run lint:colors
+      - run: npm --prefix desktop run lint:radii
+      - run: npm --prefix desktop run lint:scrollbars
+      - run: npm --prefix desktop run lint:workbench
+      - run: npm --prefix desktop run lint:spacing
+      - run: npm --prefix desktop run lint:controls
+      - run: npm --prefix desktop run lint:typography
+      - run: npm --prefix desktop run lint:dead-code

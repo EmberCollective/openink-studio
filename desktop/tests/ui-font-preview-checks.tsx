@@ -87,6 +87,8 @@ export async function run() {
   }
   await privateGfontPreviewChecks();
   await gfontConversionChecks();
+  await largeLibraryChecks();
+  await manyWritingsChecks();
   await squareGlyphEditorChecks();
 }
 
@@ -159,12 +161,11 @@ async function gfontConversionChecks() {
       return selected;
     };
     (globalThis as any).__invokeMock = async (name: string, args: any) => {
-      if (name === "inkfont_list") return imported ? [{ ...pack, characters: [], variant_count: 0 }] : [];
-      if (name === "inkfont_load") return pack;
-      if (name === "inkfont_import") {
+      if (name === "inkfont_list") return imported ? [{ ...pack, characters: [], variant_counts: [], variant_count: 0 }] : [];
+      if (name === "inkfont_import_summary") {
         imports++; assert.equal(args.path, selected);
         if (fail) throw new Error("转换失败");
-        imported = true; return pack;
+        imported = true; return { ...pack, variant_count: 0 };
       }
       throw new Error(`Unexpected command: ${name}`);
     };
@@ -201,7 +202,7 @@ async function privateGfontPreviewChecks() {
       if (name === "default_import_options") return {};
       if (name === "lined_text_document") {
         requests.push(args);
-        return { name: "gfont preview", width_mm: 210, height_mm: 297, strokes: [[{ x: 10, y: 10 }, { x: 20, y: 20 }]] };
+        return { document: { name: "gfont preview", width_mm: 210, height_mm: 297, strokes: [[{ x: 10, y: 10 }, { x: 20, y: 20 }]] }, groups: [1] };
       }
       if (name === "poll_device" || name.startsWith("list_")) return [];
       return null;
@@ -254,4 +255,196 @@ async function privateGfontPreviewChecks() {
     }
   }
   console.log("PASS: private gfont choice reaches preview IPC with selected font/text; public build hides it.");
+}
+
+async function largeLibraryChecks() {
+  const characters = Array.from({ length: 10_000 }, (_, i) => String.fromCodePoint(0x4e00 + i));
+  const item = { id: "large", name: "万字", revision: 3, characters, variant_counts: characters.map(() => 1), variant_count: characters.length };
+  const other = { id: "empty", name: "空字包", revision: 1, characters: [], variant_counts: [], variant_count: 0 };
+  const calls: string[][] = [];
+  let revision = item.revision;
+  let finishStale: () => void;
+  let failPage: (reason: Error) => void;
+  let delayPage = true;
+  const last = characters.at(-1)!;
+  (globalThis as any).__invokeMock = async (name: string, args: any) => {
+    if (name === "inkfont_list") return [item, other];
+    assert.equal(args.revision, revision);
+    if (name === "inkfont_change") {
+      assert.equal(args.change.kind, "put");
+      assert.equal(args.change.variant.character, characters[120]);
+      return { ...item, revision: ++revision, characters: [...characters] };
+    }
+    assert.equal(name, "inkfont_variants", "Manager must not request the full package");
+    const requested = args.requests.map(([c]: [string, number]) => c);
+    calls.push(requested);
+    if (delayPage && requested[0] === characters[120]) {
+      delayPage = false;
+      await new Promise<void>((_, reject) => { failPage = reject; });
+    }
+    if (requested[0] === characters[513]) throw new Error("字形读取失败");
+    if (requested[0] === last) await new Promise<void>(resolve => { finishStale = resolve; });
+    return requested.map((character: string) => ({
+      id: character, character, width_mm: 20, height_mm: 20, advance_mm: 20,
+      strokes: [[{ x: 0, y: 0 }, { x: 2, y: 2 }]],
+    }));
+  };
+  const root = createRoot(document.getElementById("root")!);
+  const cards = () => document.querySelectorAll<HTMLButtonElement>(".ink-character-card");
+  const click = (label: string) => act(async () => Array.from(document.querySelectorAll("button")).find(b => b.textContent === label)!.click());
+  const search = (value: string) => act(async () => {
+    const input = document.querySelector(".ink-search input")!;
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  try {
+    await act(async () => root.render(<InkFontManager onClose={() => {}} onChanged={() => {}} renderImport={() => null} />));
+    assert.deepEqual(calls, [characters.slice(0, 120), [characters[0]]]);
+    assert.equal(cards().length, 120);
+    const manager = document.querySelector(".ink-manager")!;
+    assert.equal(manager.querySelector(".ink-status, .ink-package-footer, .ink-package-list small"), null);
+    assert.equal(manager.querySelector(".ink-header")!.textContent, "OpenInk 字库");
+    assert.equal(manager.querySelector(".ink-header button")!.getAttribute("aria-label"), "关闭字库管理");
+    assert.equal(manager.querySelector(".ink-package-heading")!.querySelector("p"), null);
+    assert.equal(manager.querySelector(".ink-packages > p"), null);
+    assert.match(manager.textContent!, /显示 120 \/ 10000 个字符/);
+    const first = cards()[0];
+    await click("显示更多字符");
+    const more = manager.querySelector<HTMLButtonElement>(".ink-characters > button")!;
+    assert.ok(more.disabled);
+    assert.equal(more.getAttribute("aria-busy"), "true");
+    assert.match(manager.textContent!, /显示 120 \/ 10000 个字符/);
+    await act(async () => more.click());
+    assert.equal(calls.length, 3, "A pending page must not be requested again");
+    await act(async () => failPage(new Error("读取中断")));
+    assert.equal(more.disabled, false);
+    assert.match(manager.querySelector(".ink-status")!.textContent!, /读取中断/);
+    await click("显示更多字符");
+    assert.equal(manager.querySelector(".ink-status"), null);
+    assert.match(manager.textContent!, /显示 240 \/ 10000 个字符/);
+    assert.deepEqual(calls.at(-1), characters.slice(120, 240));
+    assert.equal(cards().length, 240);
+    assert.equal(cards()[0], first);
+
+    await act(async () => cards()[120].click());
+    await click("编辑字形");
+    const beforeSave = calls.length;
+    await click("保存字形");
+    assert.equal(revision, 4);
+    assert.equal(cards().length, 240, "Saving within the same package must keep expanded pages");
+    assert.equal(cards()[120].getAttribute("aria-pressed"), "true");
+    assert.deepEqual(calls.slice(beforeSave).filter(batch => batch.length > 1),
+      [characters.slice(0, 120), characters.slice(120, 240)], "Refetch each batch separately at the new revision");
+
+    // jsdom has no layout engine. Model a six-column viewport four rows tall.
+    const grid = document.querySelector<HTMLDivElement>(".ink-character-grid")!;
+    grid.style.gridTemplateColumns = Array(6).fill("92px").join(" ");
+    grid.style.rowGap = "8px";
+    Object.defineProperty(grid, "clientHeight", { value: 552 });
+    cards()[0].getBoundingClientRect = () => ({ height: 132 } as DOMRect);
+    await click("显示更多字符");
+    assert.equal(grid.dataset.loaded, "360");
+    assert.equal(cards().length, 72, "Render four visible rows with eight rows of overscan");
+    await act(async () => {
+      grid.scrollTop = 56 * 140;
+      grid.dispatchEvent(new Event("scroll"));
+    });
+    const tail = cards()[cards().length - 1];
+    assert.equal(tail.getAttribute("aria-label"), `字符 ${characters[359]}，1 个字形`);
+    assert.ok(tail.querySelector("svg polyline"));
+    assert.equal(cards().length, 72);
+    await act(async () => tail.click());
+    assert.equal(tail.getAttribute("aria-pressed"), "true");
+    await search(last);
+    await search(characters[512]);
+    await act(async () => finishStale());
+    assert.equal(cards().length, 1);
+    assert.ok(cards()[0].textContent!.startsWith(characters[512]), "Late results must not replace the latest query");
+    assert.deepEqual(calls.slice(-2), [[last], [characters[512]]]);
+
+    await search(characters[513]);
+    assert.match(document.querySelector(".ink-status")!.textContent!, /字形读取失败/);
+    await act(async () => document.querySelectorAll<HTMLButtonElement>(".ink-package-list button")[1].click());
+    assert.equal(document.querySelector(".ink-status"), null, "Switching removes the previous error and collapses the status bar");
+  } finally {
+    await act(async () => root.unmount());
+  }
+}
+
+async function manyWritingsChecks() {
+  // Hold animation frames so the test can act while only the first page is ready.
+  const { requestAnimationFrame: request, cancelAnimationFrame: cancel } = globalThis;
+  const frames = new Map<number, FrameRequestCallback>();
+  let next = 0;
+  globalThis.requestAnimationFrame = cb => { frames.set(++next, cb); return next; };
+  globalThis.cancelAnimationFrame = id => { frames.delete(id); };
+  const advance = () => act(async () => {
+    const batch = [...frames.values()];
+    frames.clear();
+    batch.forEach(cb => cb(performance.now()));
+  });
+  const total = 2_401;
+  const item = { id: "many", name: "多写法", characters: ["永"], variant_count: total, variant_counts: [total] };
+  const calls: number[] = [];
+  const changes: any[] = [];
+  let revision = 1;
+  (globalThis as any).__invokeMock = async (name: string, args: any) => {
+    if (name === "inkfont_list") return [{ ...item, revision }];
+    if (name === "inkfont_forget_undo") return;
+    assert.equal(args.revision, revision);
+    if (name === "inkfont_change") {
+      changes.push(args.change);
+      revision++;
+      return args.change.kind === "remove"
+        ? { ...item, revision, characters: [], variant_counts: [], variant_count: 0 }
+        : { ...item, revision };
+    }
+    assert.equal(name, "inkfont_variants");
+    assert.ok(args.requests.length <= 120);
+    calls.push(args.requests.length);
+    return args.requests.map(([character, i]: [string, number]) => ({
+      id: "writing-" + i, character, width_mm: 20, height_mm: 20, advance_mm: 20,
+      strokes: [[{ x: 0, y: 0 }, { x: 2, y: 2 }]],
+    }));
+  };
+  const root = createRoot(document.getElementById("root")!);
+  const rows = () => document.querySelectorAll<HTMLElement>(".ink-variant");
+  const click = (label: string) => act(async () => Array.from(document.querySelectorAll("button")).find(b => b.textContent === label)!.click());
+  try {
+    await act(async () => root.render(<InkFontManager onClose={() => {}} onChanged={() => {}} renderImport={() => null} />));
+    assert.deepEqual(calls, [1, 120]);
+    assert.equal(rows().length, 120);
+    const first = rows()[0];
+    await advance();
+    assert.equal(rows().length, 240);
+    assert.ok(rows()[0] === first);
+    assert.equal(rows()[120].querySelector("strong")!.textContent, "写法 121");
+    assert.ok(rows()[120].querySelector('[aria-label="删除写法 121"]'));
+    await act(async () => rows()[120].querySelector("button")!.click());
+    await advance();
+    assert.deepEqual(calls, [1, 120, 120], "Fetching pauses in the editor");
+    await click("返回字形管理");
+    assert.equal(rows().length, 120, "Returning restores one page before the remaining cached SVGs");
+    await advance(); await advance();
+    assert.equal(rows().length, 240);
+    await act(async () => rows()[120].querySelector("button")!.click());
+    await click("保存字形");
+    assert.equal(changes[0].variant.id, "writing-120");
+    assert.equal(rows().length, 120, "The new revision reloads only the first page immediately");
+    await click("删除此字符的全部写法");
+    assert.match(document.querySelector(".ink-confirm")!.textContent!, /移除 2401 个字形/);
+    await click("确认");
+    assert.equal(changes[1].kind, "remove");
+    assert.equal(changes[1].character, "永");
+    assert.equal(changes[1].variant_id, undefined);
+    assert.equal(rows().length, 0);
+    await click("撤销删除");
+    assert.equal(changes[2].kind, "undo");
+    assert.equal(rows().length, 120);
+    assert.match(document.querySelector(".ink-character-card")!.textContent!, /2401 个字形/);
+  } finally {
+    await act(async () => root.unmount());
+    globalThis.requestAnimationFrame = request;
+    globalThis.cancelAnimationFrame = cancel;
+  }
 }

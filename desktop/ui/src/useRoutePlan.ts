@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { measureRoute } from "./routeMetrics.ts";
 export type RoutePoint = { x: number; y: number };
 export type RouteDocument = { name: string; width_mm: number; height_mm: number; strokes: RoutePoint[][]; materials?: { id: string; name: string; kind: string }[]; strokeOwners?: string[]; strokeGroups?: number[] };
@@ -44,7 +44,7 @@ export function useRoutePlan(request: RouteRequest | null, compute: (request: Ro
   computeRef.current = compute;
   const planner = useRef<ReturnType<typeof createRoutePlanner>>();
   if (!planner.current) planner.current = createRoutePlanner((input) => computeRef.current(input));
-  const key = request ? JSON.stringify(request) : "";
+  const key = useMemo(() => request ? JSON.stringify(request) : "", [request]);
   const latest = useRef(key);
   latest.current = key;
   const [state, setState] = useState<{ status: "idle" | "planning" | "ready" | "error"; snapshot?: RouteSnapshot; error?: string }>({ status: "idle" });

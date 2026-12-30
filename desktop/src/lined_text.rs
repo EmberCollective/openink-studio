@@ -10,7 +10,12 @@ use std::{collections::HashMap, path::Path};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GuideLine { pub id: String, pub start: [f64; 2], pub end: [f64; 2] }
 #[derive(Clone, Debug, Deserialize)]
-pub struct FontSelection { pub path: String, pub weight: f64 }
+pub struct FontSelection {
+    #[cfg_attr(not(feature = "private-gfont"), expect(dead_code, reason = "Shared IPC field, only read when legacy fonts are enabled"))]
+    pub path: String,
+    #[cfg_attr(not(feature = "private-gfont"), expect(dead_code, reason = "Shared IPC field, only read when legacy fonts are enabled"))]
+    pub weight: f64,
+}
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Alignment { #[default] Left, Center, Right, Justify }
@@ -24,7 +29,9 @@ pub struct TextOptions {
     pub font_mode: String, pub path: String, pub selections: Vec<FontSelection>, pub text: String,
     pub size_mm: f64, pub spacing_mm: f64, pub guide_lines: Vec<GuideLine>, pub start_line: usize,
     pub baseline_offset_mm: f64, pub legacy_baseline: f64, pub legacy_percent: f64,
-    pub legacy_seed: u64, pub centerline: bool, pub options: ImportOptions,
+    #[cfg_attr(not(feature = "private-gfont"), expect(dead_code, reason = "Shared IPC field, only used for legacy font selection"))]
+    pub legacy_seed: u64,
+    pub centerline: bool, pub options: ImportOptions,
     pub width_mm: f64, pub height_mm: f64,
     /// 空格宽度（毫米）。留空时按字号折算，见 [`crate::model::space_advance`]。
     #[serde(default)] pub space_mm: Option<f64>,
@@ -148,17 +155,18 @@ fn layout_with_groups(text: &str, guides: &[GuideLine], start: usize, spacing: f
     // A confirmed rule can sit close to a page edge. Fit each used row as one
     // unit so its glyphs keep a common baseline while the page remains the
     // only writable boundary.
-    for fitted_row in 0..guides.len() {
-        let row_points = || strokes.iter().filter(move |(r, _, _)| *r == fitted_row).flat_map(|(_, _, s)| s.iter());
+    // Wrapping truncates the current row before advancing, so all strokes of
+    // each used row are contiguous even with empty lines and word rewinds.
+    for row in strokes.chunk_by_mut(|a, b| a.0 == b.0) {
         let (mut minx, mut maxx, mut miny, mut maxy) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
-        for p in row_points() { minx=minx.min(p.x); maxx=maxx.max(p.x); miny=miny.min(p.y); maxy=maxy.max(p.y); }
+        for p in row.iter().flat_map(|(_, _, stroke)| stroke) { minx=minx.min(p.x); maxx=maxx.max(p.x); miny=miny.min(p.y); maxy=maxy.max(p.y); }
         if !minx.is_finite() { continue; }
         if maxx - minx > width + 1e-6 || maxy - miny > height + 1e-6 {
             return Err("文字笔迹宽于整张画布，请调整字号、字间距或减少内容".into());
         }
         let shift_x = if minx < 0. { -minx } else if maxx > width { width - maxx } else { 0. };
         let shift_y = if miny < 0. { -miny } else if maxy > height { height - maxy } else { 0. };
-        for (_, _, stroke) in strokes.iter_mut().filter(|(r, _, _)| *r == fitted_row) {
+        for (_, _, stroke) in row {
             for p in stroke { p.x += shift_x; p.y += shift_y; }
         }
     }
@@ -179,7 +187,7 @@ fn layout_with_groups(text: &str, guides: &[GuideLine], start: usize, spacing: f
     let document = import::validate(Document { name: "排版文字".into(), width_mm: width, height_mm: height, strokes: strokes.into_iter().map(|(_, _, stroke)| stroke).collect() })?;
     Ok((document, groups))
 }
-/// 兼容旧调用：只取文档，丢弃字符分组。
+#[cfg(test)]
 fn layout(text: &str, guides: &[GuideLine], start: usize, spacing: f64, offset: f64,
     width: f64, height: f64, jitter: TextJitter, rules: Option<&RuleRequest>, paragraph: &Paragraph, letter: impl FnMut(char) -> Result<Letter, String>) -> Result<Document, String> {
     layout_with_groups(text, guides, start, spacing, offset, width, height, jitter, rules, paragraph, letter).map(|(document, _)| document)
@@ -227,8 +235,12 @@ pub fn compose_with_groups(o: &TextOptions) -> Result<(Document, Vec<u32>), Stri
         if legacy.is_empty() { return Err("请先选择原版字库".into()); }
     }
     let glyph_font=if o.font_mode=="glyph" {Some(glyphs::load(Path::new(&o.path))?)}else{None};
+    let bytes;
+    let regular = if o.font_mode == "regular" {
+        bytes = std::fs::read(&o.path).map_err(|e| e.to_string())?;
+        Some(import::RegularFont::parse(Path::new(&o.path), &bytes)?)
+    } else { None };
     let mut glyph_random = crate::inkfont::Random::new();
-    if !["legacy","glyph","regular"].contains(&o.font_mode.as_str()) { return Err("不支持的字体来源".into()); }
     #[cfg(feature = "private-gfont")]
     let mut random=legacy_font::Random(o.legacy_seed);
     layout_with_groups(&o.text,&o.guide_lines,o.start_line,o.spacing_mm,o.baseline_offset_mm,o.width_mm,o.height_mm,o.jitter,o.rules.as_ref(),&o.paragraph,|ch| {
@@ -247,8 +259,14 @@ pub fn compose_with_groups(o: &TextOptions) -> Result<(Document, Vec<u32>), Stri
             let max=crate::model::font_horizontal_metrics(&strokes,1.).right;
             return Ok(Letter{strokes,advance:max.max(o.size_mm*0.1)});
         }
-        if glyph_font.is_none() { if let Some(glyph)=cache.get(&ch){return Ok(glyph.clone());} }
-        let glyph=if let Some(font)=&glyph_font {
+        if let Some(font) = &regular {
+            if let Some(glyph) = cache.get(&ch) { return Ok(glyph.clone()); }
+            let doc = font.render(&ch.to_string(), o.size_mm, o.centerline, &o.options, true)?;
+            let glyph = Letter { advance: doc.width_mm, strokes: doc.strokes };
+            cache.insert(ch, glyph.clone());
+            return Ok(glyph);
+        }
+        if let Some(font)=&glyph_font {
             let g=font.choose(ch, &mut glyph_random).ok_or_else(||format!("本地字库缺字：{ch}"))?;
             let scale=o.size_mm/g.height_mm;
             // 先缩放成字身坐标，再逐笔画做微小随机拉伸：这样后面的 minx/maxx、
@@ -273,16 +291,12 @@ pub fn compose_with_groups(o: &TextOptions) -> Result<(Document, Vec<u32>), Stri
                 }
             }
             for p in body.iter_mut().flatten() { p.y+=shift; }
-            Letter{advance:g.advance_mm*scale,strokes:body}
-        }else{
-            let mut doc=if o.centerline {import::font_centerline(Path::new(&o.path),&ch.to_string(),o.size_mm,&o.options,true)?}
-                else {let mut d=import::font_text(Path::new(&o.path),&ch.to_string(),o.size_mm)?;for p in d.strokes.iter_mut().flatten(){p.y-=o.size_mm;}d};
-            Letter{advance:doc.width_mm,strokes:std::mem::take(&mut doc.strokes)}
-        };
-        cache.insert(ch,glyph.clone());Ok(glyph)
+            return Ok(Letter{advance:g.advance_mm*scale,strokes:body});
+        }
+        Err("不支持的字体来源".into())
     })
 }
-/// 兼容旧调用：只取文档，丢弃字符分组。
+#[cfg(test)]
 pub fn compose(o: &TextOptions) -> Result<Document, String> {
     compose_with_groups(o).map(|(document, _)| document)
 }
@@ -291,7 +305,7 @@ pub fn compose(o: &TextOptions) -> Result<Document, String> {
 pub async fn lined_text_document(font_mode:String,path:String,selections:Vec<FontSelection>,text:String,size_mm:f64,spacing_mm:f64,
     guide_lines:Vec<GuideLine>,start_line:usize,baseline_offset_mm:f64,legacy_baseline:f64,legacy_percent:f64,legacy_seed:u64,
     centerline:bool,options:ImportOptions,width_mm:f64,height_mm:f64,jitter:Option<TextJitter>,rules:Option<RuleRequest>,paragraph:Option<Paragraph>,space_mm:Option<f64>,auto_baseline:Option<bool>,stroke_variation:Option<f64>,stroke_tip:Option<crate::stroke_tip::TipSettings>)->Result<TextDocument,String>{
-    tauri::async_runtime::spawn_blocking(move||compose_with_groups(&TextOptions{font_mode,path,selections,text,size_mm,spacing_mm,guide_lines,start_line,baseline_offset_mm,legacy_baseline,legacy_percent,legacy_seed,centerline,options,width_mm,height_mm,space_mm,auto_baseline:auto_baseline.unwrap_or(false),stroke_variation,stroke_tip,jitter:jitter.unwrap_or_default(),rules,paragraph:paragraph.unwrap_or_default()})).await.map_err(|e|e.to_string())?
+    crate::commands::blocking(move||compose_with_groups(&TextOptions{font_mode,path,selections,text,size_mm,spacing_mm,guide_lines,start_line,baseline_offset_mm,legacy_baseline,legacy_percent,legacy_seed,centerline,options,width_mm,height_mm,space_mm,auto_baseline:auto_baseline.unwrap_or(false),stroke_variation,stroke_tip,jitter:jitter.unwrap_or_default(),rules,paragraph:paragraph.unwrap_or_default()})).await
         .map(|(document, groups)| TextDocument { document, groups })
 }
 
@@ -321,6 +335,18 @@ mod tests{
  }
  fn line(y:f64)->GuideLine{GuideLine{id:y.to_string(),start:[10.,y],end:[25.,y]}}
  fn letter(ch:char)->Result<Letter,String>{Ok(Letter{advance:8.,strokes:vec![vec![Point{x:0.,y:if ch=='A'{-8.}else{-4.}},Point{x:6.,y:0.}]]})}
+ #[test]
+ fn row_fitting_keeps_glyphs_together_across_empty_guides() {
+    let mut guides = vec![line(20.); 1000];
+    guides[1] = GuideLine { id: "upper".into(), start: [0., 2.], end: [100., 2.] };
+    guides[999] = line(50.);
+    let text = format!("AB{}A", "\n".repeat(998));
+    let (doc, groups) = layout_with_groups(&text, &guides, 1, 1., 0., 100., 100.,
+        TextJitter::default(), None, &Paragraph::default(), letter).unwrap();
+    assert_eq!(groups, vec![1, 2, 3]);
+    assert_eq!(doc.strokes.iter().map(|s| (s[0].y, s[1].y)).collect::<Vec<_>>(),
+        vec![(0.,8.), (4.,8.), (42.,50.)]);
+ }
  #[test]fn character_groups_split_strokes_per_glyph(){
   let guides:Vec<_>=(0..3).map(|i|GuideLine{id:i.to_string(),start:[10.,20.+i as f64*15.],end:[90.,20.+i as f64*15.]}).collect();
   let (doc,groups)=layout_with_groups("AB\nA",&guides,0,1.,0.,100.,100.,TextJitter::default(),None,&Paragraph::default(),letter).unwrap();

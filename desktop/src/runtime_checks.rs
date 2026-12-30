@@ -5,6 +5,7 @@ use crate::import::{self, ImportOptions};
 use serde_json::{json, Value};
 use std::path::Path;
 
+#[cfg(feature = "private-gfont")]
 fn disconnect_and_wait(service: &crate::device::DeviceService, event_path: &str) {
     use crate::device::{DeviceCommand, DeviceEvent};
     use std::{
@@ -41,11 +42,13 @@ fn disconnect_and_wait(service: &crate::device::DeviceService, event_path: &str)
 
 // Every return path, including a failed log write, must let the worker finish
 // its active-motion hold/disconnect before run_if_requested exits the process.
+#[cfg(feature = "private-gfont")]
 struct WriteCleanup<'a> {
     service: &'a crate::device::DeviceService,
     event_path: &'a str,
     disconnected: std::cell::Cell<bool>,
 }
+#[cfg(feature = "private-gfont")]
 impl Drop for WriteCleanup<'_> {
     fn drop(&mut self) {
         if !self.disconnected.get() {

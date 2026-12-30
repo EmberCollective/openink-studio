@@ -127,7 +127,8 @@ pub(crate) struct Calibration {
     pub wco: [f64; 3],
     pub registration: Registration,
 }
-pub(crate) fn work_point(canvas: Point, origin: [f64; 2]) -> Result<[f64; 2], String> {
+#[cfg(any(test, feature = "private-gfont"))]
+fn work_point(canvas: Point, origin: [f64; 2]) -> Result<[f64; 2], String> {
     if ![canvas.x, canvas.y, origin[0], origin[1]]
         .iter()
         .all(|v| v.is_finite())
@@ -154,6 +155,7 @@ pub(crate) fn offsets_match(actual: Option<[f64; 3]>, calibration: &Calibration)
         (0..3).all(|a| v[a].is_finite() && (v[a] - calibration.wco[a]).abs() <= 0.005)
     })
 }
+#[cfg(any(test, feature = "private-gfont"))]
 pub(crate) fn check_job_travel(
     job: &Job,
     origin: [f64; 2],

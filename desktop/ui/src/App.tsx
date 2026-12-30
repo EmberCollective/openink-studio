@@ -1,3 +1,4 @@
+import { WorkbenchAction } from "./WorkbenchAction";
 import { InkFontManager } from "./InkFontManager";
 import { InkFontImport } from "./InkFontImport";
 import { BatchPanel, BatchAssignment } from "./BatchPanel";
@@ -58,7 +59,6 @@ import {
   Copy,
   Crosshair,
   Download,
-  FilePlus2,
   FileText,
   FolderOpen,
   HelpCircle,
@@ -68,11 +68,9 @@ import {
   LoaderCircle,
   Minus,
   MousePointer2,
-  Pause,
   PenLine,
   Play,
   Plus,
-  Power,
   RefreshCw,
   RotateCcw,
   RotateCw,
@@ -83,7 +81,6 @@ import {
   Terminal,
   Trash2,
   Type,
-  Unplug,
   Upload,
   Usb,
   X,
@@ -1121,7 +1118,12 @@ export default function App() {
   }) : null, [pendingDoc, automaticOrigin, automaticOrigin ? null : coordinateMapping?.pen?.x, automaticOrigin ? null : coordinateMapping?.pen?.y, allowReverse, travelFeed, optimizeTrajectory, registration.scale, registration.matrix]);
   const route = useRoutePlan(routeRequest, ({ optimize: _optimize, metric_matrix: _metric, ...request }) => call("optimize_document", request), jobLocked || running);
   const visibleRoute = jobLocked || running ? activeRoute : route.snapshot;
-  const routeComparisonKey = JSON.stringify({ document: pendingDoc, feed, travelFeed, zFeed, zDown, registration: automaticOrigin ? identityRegistration : registration, start: routeRequest?.start, allowReverse, optimizeTrajectory, allowWritingGap, maxWritingGap, deduplicateWriting });
+  const routeComparisonKey = useMemo(() => JSON.stringify({
+    document: pendingDoc, feed, travelFeed, zFeed, zDown,
+    registration: automaticOrigin ? identityRegistration : registration,
+    start: routeRequest?.start, allowReverse, optimizeTrajectory, allowWritingGap, maxWritingGap, deduplicateWriting,
+  }), [pendingDoc, feed, travelFeed, zFeed, zDown, automaticOrigin, registration, routeRequest?.start,
+    allowReverse, optimizeTrajectory, allowWritingGap, maxWritingGap, deduplicateWriting]);
   const routeComparisonLatestKey = useRef(routeComparisonKey);
   routeComparisonLatestKey.current = routeComparisonKey;
   async function compareRouteOptions() {
@@ -1363,7 +1365,7 @@ export default function App() {
     call<GlyphFont[]>("list_glyph_fonts")
       .then((v) => {
         setGlyphFonts(v);
-        if (v[0]) setGlyphFont(v[0].path);
+        if (v[0]) setGlyphFont(current => current || projectLoaded.current ? current : v[0].path);
       })
       .catch((e) => notify(String(e), true));
     call<boolean>("private_gfont_available")
@@ -2235,7 +2237,7 @@ export default function App() {
   function buildProjectSnapshot(): Project {
     const setup = registrationSetup || { points: [[template.width_mm, 0], [15, template.height_mm - 15]], show_points: true, selected_profile: "" };
     return {
-      pages: snapshotLayoutPages().map((page, index) => ({ ...page, document: { ...cleanBatchData(page.document), writtenStrokeIds: (page.document.strokeIds || []).filter(id => writtenIds.has(id)), reviewBatchIds: batchesOf(page.document).filter(b => batchReview.has(`${index}:${b.id}`)).map(b => b.id) } })), layouts,
+      pages: snapshotLayoutPages(), layouts,
       current_page: canvasPage, template: layoutTemplate(currentLayout),
       writing: { feed, travel_feed: travelFeed, z_feed: zFeed, z_down: zDown, jog_step: jogStep },
       routing: { optimize: optimizeTrajectory, allow_reverse: allowReverse, allow_gap: allowWritingGap, max_gap: maxWritingGap, deduplicate: deduplicateWriting },
@@ -2244,7 +2246,7 @@ export default function App() {
       background_visible: backgroundVisible, show_margins: showMargins,
     } satisfies Project;
   }
-  const projectSnapshot = useMemo(buildProjectSnapshot, [writtenIds, batchReview, preparedDoc, canvasPage, backgroundPages, template, layouts, pageLayoutIds, feed, travelFeed, zFeed, zDown, jogStep, optimizeTrajectory, allowReverse, allowWritingGap, maxWritingGap, deduplicateWriting, registrationSetup, projectNeedsAlignment, projectCalibration, confirmedOrigin, registration, registrationProfiles, options, backgroundVisible, showMargins, text, fontMode, font, glyphFont, legacySelection, legacyPercent, legacyBaseline, legacySeed, centerline, textJitter, fontRules, textPlacement, lineStart, lineOffset]);
+  const projectSnapshot = useMemo(buildProjectSnapshot, [writtenIds, batchReview, preparedDoc, canvasPage, backgroundPages, template, layouts, pageLayoutIds, feed, travelFeed, zFeed, zDown, jogStep, optimizeTrajectory, allowReverse, allowWritingGap, maxWritingGap, deduplicateWriting, registrationSetup, projectNeedsAlignment, projectCalibration, confirmedOrigin, registration, registrationProfiles, options, backgroundVisible, showMargins, text, fontMode, font, glyphFont, legacySelection, legacyPercent, legacyBaseline, legacySeed, centerline, textJitter, fontRules, textPlacement, lineStart, lineOffset, lineGap, paragraphIndent, indentChars, textAlignment]);
   const projectSnapshotRef = useRef(projectSnapshot);
   projectSnapshotRef.current = projectSnapshot;
   const files = useProjectFiles({ snapshot: projectSnapshot, path: projectPath, onPath: setProjectPath,
@@ -2381,7 +2383,6 @@ export default function App() {
     });
   }
 
-  const pathCount = document?.strokes.length || 0;
   const ensureShowCalibrationPointsRef = useRef<() => void>(() => {});
   const regController = useRegistrationController({
     scene,
@@ -2495,23 +2496,22 @@ export default function App() {
             <WindowControls desktop={desktop} onError={message => notify(message, true)} />
           </header>
       <fieldset className="recovery-lock" disabled={recovering}>
-        <nav
-          className="activity-rail"
-          aria-label="左侧面板"
-          onMouseMove={(e) => showToolbarTip(e.currentTarget, e.target, e.clientX, e.clientY)}
-          onMouseLeave={() => setToolbarTip(null)}
-          onFocusCapture={(e) => showToolbarTip(e.currentTarget, e.target)}
-          onBlurCapture={() => setToolbarTip(null)}
-        >
-          <button title="素材" aria-label="素材" data-tip="素材" aria-pressed={leftOpen && leftTab === "materials"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "materials")); setLeftTab("materials"); }}><Type size={18} strokeWidth={1.6} /></button>
-          <button title="画板" aria-label="画板" data-tip="画板" aria-pressed={leftOpen && leftTab === "board"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "board")); setLeftTab("board"); }}><Layers3 size={18} strokeWidth={1.6} /></button>
-          <button className="activity-settings" title="设置" aria-label="设置" data-tip="设置" onClick={() => setModal("settings")}><Settings size={18} strokeWidth={1.6} /></button>
-        </nav>
-        <div className="workspace">
-
-          <main className={`editor-grid ${!leftOpen ? "left-collapsed" : ""} ${!rightOpen ? "right-collapsed" : ""}`}>
+        <main className="editor-grid">
+          <div className="workbench-start workbench-pane">
+            <nav
+              className="activity-rail"
+              aria-label="左侧面板"
+              onMouseMove={(e) => showToolbarTip(e.currentTarget, e.target, e.clientX, e.clientY)}
+              onMouseLeave={() => setToolbarTip(null)}
+              onFocusCapture={(e) => showToolbarTip(e.currentTarget, e.target)}
+              onBlurCapture={() => setToolbarTip(null)}
+            >
+              <button title="素材" aria-label="素材" data-tip="素材" aria-pressed={leftOpen && leftTab === "materials"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "materials")); setLeftTab("materials"); }}><Type size={18} strokeWidth={1.6} /></button>
+              <button title="画板" aria-label="画板" data-tip="画板" aria-pressed={leftOpen && leftTab === "board"} onClick={() => { setLeftOpen(!(leftOpen && leftTab === "board")); setLeftTab("board"); }}><Layers3 size={18} strokeWidth={1.6} /></button>
+              <button className="activity-settings" title="设置" aria-label="设置" data-tip="设置" onClick={() => setModal("settings")}><Settings size={18} strokeWidth={1.6} /></button>
+            </nav>
             <aside className="left-panel panel" hidden={!leftOpen}>
-              <div className="sidebar-heading">{leftTab === "materials" ? "素材" : "画板"}</div>
+              <h2 className="sidebar-heading">{leftTab === "materials" ? "素材" : "画板"}</h2>
               <fieldset className="panel-fieldset" disabled={machineBusy}>
                 <div className="panel-scroll">
                   <div className="workspace-tab-content" hidden={leftTab !== "board"}>
@@ -2862,6 +2862,8 @@ export default function App() {
                             <small>{text.length} 字</small>
                           </span>
                           <textarea
+                            className="text-input"
+                            aria-label="编辑内容"
                             value={text}
                             onChange={(e) => { setText(e.target.value); setTextSelection(null); }}
                             onSelect={e => { const el = e.currentTarget; const range = scalarSelection(el.value, el.selectionStart, el.selectionEnd); setTextSelection(range ? { text: el.value, range } : null); }}
@@ -2919,18 +2921,6 @@ export default function App() {
                           const path = sample.font ? sample.font.slice(sample.font.indexOf(":") + 1) : fontMode === "glyph" ? glyphFont : font;
                           return composeText(rule, null, seed, { font_mode: mode, path, selections: sample.font ? [{ path, weight: 1 }] : legacySelection, text: sample.text });
                         }} onClose={() => setRulesOpen(false)} /></DocumentEditLock.Provider>}
-                        <button
-                          className="button primary full inline-submit"
-                          disabled={!!busy}
-                          onClick={generateText}
-                        >
-                          {busy === "生成文字路径" ? (
-                            <LoaderCircle className="spin" size={16} />
-                          ) : (
-                            <PenLine size={16} />
-                          )}
-                          插入文字到画布
-                        </button>
                       </>
                     ) : (
                       <>
@@ -2958,6 +2948,7 @@ export default function App() {
                               <span>PDF 页面</span>
                               <button
                                 className="icon-button"
+                                aria-label="上一页 PDF"
                                 disabled={options.page <= 1 || !!busy}
                                 onClick={() =>
                                   setOptions((o) => ({ ...o, page: o.page - 1 }))
@@ -2967,6 +2958,7 @@ export default function App() {
                               </button>
                               <DraftNumberInput
                                 type="number"
+                                aria-label="PDF 页码"
                                 value={options.page}
                                 min={1}
                                 max={pageCount || 10000}
@@ -2986,6 +2978,7 @@ export default function App() {
                               <span>/ {pageCount || "—"}</span>
                               <button
                                 className="icon-button"
+                                aria-label="下一页 PDF"
                                 disabled={
                                   options.page >= (pageCount || 10000) || !!busy
                                 }
@@ -3145,51 +3138,23 @@ export default function App() {
                             <ChevronRight size={14} />
                           </button>
                         </div>
-                        <button
-                          className="button primary full inline-submit"
-                          disabled={!source || !!busy}
-                          onClick={() => convert()}
-                        >
-                          {busy === "转换文档路径" ? (
-                            <LoaderCircle className="spin" size={16} />
-                          ) : (
-                            <RefreshCw size={16} />
-                          )}
-                          插入文件到画布
-                          {source && /\.pdf$/i.test(source)
-                            ? `第 ${options.page} 页`
-                            : ""}
-                        </button>
                       </>
                     )}
                   </Section>
                 </div>
                 </div>
                 <div className="left-action" hidden={leftTab !== "materials"}>
-                  <button
-                    className="button primary full"
-                    disabled={!!busy || (tab === "file" && !source)}
-                    onClick={() =>
-                      tab === "text" ? generateText() : convert()
-                    }
-                  >
-                    {busy ? (
-                      <LoaderCircle className="spin" size={16} />
-                    ) : tab === "text" ? (
-                      <PenLine size={16} />
-                    ) : (
-                      <RefreshCw size={16} />
-                    )}{" "}
-                    {busy
-                      ? busy
-                      : tab === "text"
-                        ? "插入文字到画布"
-                        : "插入文件到画布"}
-                  </button>
+                  <WorkbenchAction
+                    action={tab === "text" ? "insertText" : "insertFile"}
+                    busy={busy}
+                    disabled={tab === "file" && !source}
+                    onClick={() => tab === "text" ? generateText() : convert()}
+                  />
                   </div>
               </fieldset>
             </aside>
-            <section className="canvas-panel">
+          </div>
+          <section className="canvas-panel workbench-pane">
               <div
                 className="canvas-toolbar"
                 onMouseMove={(e) => showToolbarTip(e.currentTarget, e.target, e.clientX, e.clientY)}
@@ -3362,8 +3327,8 @@ export default function App() {
                   </div>
                 )}
               </div>
-            </section>
-            <aside className="right-panel panel" hidden={!rightOpen}>
+          </section>
+          <aside className="right-panel panel workbench-pane" hidden={!rightOpen}>
               <nav className="workspace-tabs" aria-label="右侧面板">
                 <button aria-pressed={rightTab === "properties"} onClick={() => setRightTab("properties")}>属性</button>
                 <button aria-pressed={rightTab === "planning"} onClick={() => setRightTab("planning")}>线路</button>
@@ -3458,20 +3423,11 @@ export default function App() {
                       <RefreshCw size={15} />
                     </button>
                   </div>
-                  <button
-                    className={`button full ${connected ? "" : "dark"}`}
+                  <WorkbenchAction
+                    action={connected ? "disconnect" : "connect"}
                     disabled={machineBusy || connecting || (!port && !connected)}
-                    onClick={() =>
-                      command(
-                        connected
-                          ? { type: "disconnect" }
-                          : { type: "connect", port },
-                      )
-                    }
-                  >
-                    {connected ? <Unplug size={15} /> : <Power size={15} />}{" "}
-                    {connected ? "断开连接" : "连接设备"}
-                  </button>
+                    onClick={() => command(connected ? { type: "disconnect" } : { type: "connect", port })}
+                  />
                   {(recovering || connectionError || (!connected && jobLocked)) && (
                     <div className="recover-card">
                       <button
@@ -3873,24 +3829,16 @@ export default function App() {
                 {calibrationActive ? (
                   <RegistrationPrimaryButton controller={regController} />
                 ) : running ? (
-                  <button
-                    className={`button full start-button ${paused ? "primary" : "task-pause-btn"}`}
-                    onClick={() =>
-                      command({ type: paused ? "resume" : "pause" })
-                    }
-                  >
-                    {paused ? <Play size={15} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
-                    {paused ? "继续书写" : "暂停书写"}
-                  </button>
+                  <WorkbenchAction
+                    action={paused ? "resume" : "pause"}
+                    onClick={() => command({ type: paused ? "resume" : "pause" })}
+                  />
                 ) : needsPaperCalibration ? (
-                  <button
-                    className="button primary full start-button"
+                  <WorkbenchAction
+                    action="calibrate"
                     disabled={machineBusy || !!busy || inkFontOpen}
                     onClick={openCalibrationConsole}
-                  >
-                    <Crosshair size={15} />
-                    开始校准
-                  </button>
+                  />
                 ) : (
                   <div
                     className="start-action-wrap"
@@ -3899,20 +3847,13 @@ export default function App() {
                     onMouseLeave={() => setToolbarTip(null)}
                     onClick={(e) => { if (!canRun && runReason) showToolbarTip(e.currentTarget, e.currentTarget); }}
                   >
-                    <button
-                      className="button primary full start-button"
-                      disabled={!canRun}
-                      onClick={start}
-                    >
-                      <Play size={15} fill="currentColor" />
-                      开始书写
-                    </button>
+                    <WorkbenchAction action="start" disabled={!canRun} onClick={start} />
                   </div>
                 )}
               </div>
-            </aside>
-          </main>
-          <footer
+          </aside>
+        </main>
+        <footer
             className="statusbar"
             onMouseMove={(e) => showToolbarTip(e.currentTarget, e.target, e.clientX, e.clientY)}
             onMouseLeave={() => setToolbarTip(null)}
@@ -3953,8 +3894,7 @@ export default function App() {
                 <Plus size={14} />
               </button>
             </div>
-          </footer>
-        </div>
+        </footer>
         {files.confirmation}
         {activeEditor.contextMenu}
         {layoutDialog && <LayoutPagesDialog pages={snapshotLayoutPages()} layout={currentLayout} currentPage={canvasPage} disabled={machineBusy || !!busy || registrationLocked} onClose={() => setLayoutDialog(false)} onApply={async selected => {
@@ -4434,6 +4374,7 @@ export default function App() {
                           />
                           <button
                             className="icon-button"
+                            aria-label="选择 AutoTrace 可执行文件"
                             onClick={async () => {
                               try {
                                 const p = await open({

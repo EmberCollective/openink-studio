@@ -36,7 +36,7 @@ export async function projectChecks(){
   return null;
  };
  const button=(text:string)=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent?.trim()===text||b.title===text);assert.ok(b,`Missing ${text}`);return b;};
- const click=async(text:string)=>{await act(async()=>button(text).click());if(text==='打开工程' && document.querySelector('.project-confirmation'))await act(async()=>button(accepted?'不保存':'取消').click());};
+ const click=async(text:string)=>{await act(async()=>{const el=button(text);el.dispatchEvent(new MouseEvent('pointerdown',{bubbles:true}));el.click();});if(text==='打开工程' && document.querySelector('.project-confirmation'))await act(async()=>button(accepted?'不保存':'取消').click());};
  const paths=()=>[...document.querySelectorAll('.canvas-edit-layer polyline')].map(p=>p.getAttribute('points'));
  const poll=async()=>{await act(async()=>{await new Promise(r=>setTimeout(r,230));});};
  const root=createRoot(document.getElementById('root')!);

@@ -124,7 +124,7 @@ def detect_lines(rgb, width_mm, height_mm):
     inverse = cv2.invertAffineTransform(matrix)
     candidates = []
     for index in range(1, count):
-        x, y, length, thickness, area = stats[index]
+        x, y, length, thickness, _ = stats[index]
         if length < w * .06 or thickness > h * .025 or y < h * .015 or y > h * .985:
             continue
         ys, xs = np.nonzero(labels[y:y+thickness, x:x+length] == index)

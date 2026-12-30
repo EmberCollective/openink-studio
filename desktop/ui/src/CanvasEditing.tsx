@@ -5,7 +5,6 @@ import {
   CheckSquare,
   ClipboardPaste,
   Copy,
-  Focus,
   LockKeyhole,
   Redo2,
   RotateCw,
@@ -160,7 +159,10 @@ export function useCanvasEditing({
     const measure = () => {
       const matrix = svg.getScreenCTM?.();
       const scale = matrix ? Math.hypot(matrix.a, matrix.b) : svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
-      if (Number.isFinite(scale) && scale > 0) setScreenUnit((previous) => Math.abs(previous - 1 / scale) > .00001 ? 1 / scale : previous);
+      if (!Number.isFinite(scale) || scale <= 0) return;
+      const next = 1 / scale;
+      // 每次布局都会重新测量，重复派发相同值也可能触发嵌套更新。
+      if (Math.abs(screenUnit - next) > .00001) setScreenUnit(next);
     };
     measure();
     const observer = new ResizeObserver(measure);

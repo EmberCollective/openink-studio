@@ -48,6 +48,10 @@ export async function run() {
   assert.equal(button('自动识别连接').getAttribute('aria-pressed'),'true','Auto-connect starts enabled by default');
   await click('自动识别连接');
   await poll({type:'ports',ports:[{name:'MOCK',description:'mock',preferred:true}]});
+  const connect=button('连接设备');
+  assert.equal(connect.dataset.action,'connect');
+  assert.ok(connect.matches('button.primary.full.workbench-action'));
+  assert.equal(connect.className,button('开始书写').className);
   const beforeConnect=commands().length;
   // Both events reach the same render; the synchronous ref must reject the second.
   await act(async()=>{button('连接设备').click();button('连接设备').click()});
@@ -59,6 +63,8 @@ export async function run() {
   await click('设置');assert.equal(setting().disabled,true,'Disabled while connecting');await click('关闭');
   await poll({type:'connected',port:'MOCK'},{type:'status',status:{state:'Idle',position:[0,0,0],wco:[0,0,0]}});
   await click('设置');assert.equal(setting().disabled,true,'Mapping is fixed for the connected session');await click('关闭');
+  assert.equal(button('断开连接').dataset.action,'disconnect');
+  assert.ok(!button('断开连接').classList.contains('primary'));
   await click('断开连接');await poll({type:'disconnected'});
   await click('设置');assert.equal(setting().disabled,false);await click('关闭');
   await click('连接设备');await poll({type:'error',message:'offline fixture connection failure'});

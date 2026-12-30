@@ -1,9 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-const ts = createRequire(import.meta.url)("typescript"), api = {};
-new Function("exports", ts.transpileModule(readFileSync(new URL("./appSettings.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(api);
+import * as api from "./appSettings.ts";
 
 function memory(initial = {}) {
   const data = { ...initial };

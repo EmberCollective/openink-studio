@@ -1,0 +1,158 @@
+/* The OS clips the window. Inside it, leave a continuous gutter around
+   the three panes. The header and status bar belong to the window. */
+.studio {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 480px;
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+.native-titlebar {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 40px;
+  user-select: none;
+}
+.recovery-lock {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.editor-grid {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: var(--workbench-gap);
+  padding: var(--workbench-gap);
+}
+.workbench-pane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.workbench-start {
+  flex: none;
+}
+.activity-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+  gap: var(--space-1);
+  /* The action row centers its buttons below a 1px top divider. */
+  padding: var(--space-2) 0 calc((var(--action-bar-height) - 1px - var(--control-h-lg)) / 2);
+}
+.panel {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+.left-panel {
+  width: 256px;
+  /* The visible panel owns one full-height seam with the activity rail. */
+  border-inline-start: 1px solid var(--border);
+}
+.editor-grid > .canvas-panel {
+  flex: 1;
+}
+.right-panel {
+  flex: 0 0 280px;
+}
+.statusbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  flex: none;
+  height: 34px;
+  padding: 0 var(--space-3);
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+/* Shared by both sidebars at every width. */
+:root {
+  --sidebar-title: 14px;
+  --sidebar-section: 13px;
+  --sidebar-label: 12px;
+  --sidebar-note: 11px;
+}
+.sidebar-heading,
+.workspace-tabs button[aria-pressed="true"] {
+  font-size: var(--sidebar-title);
+  font-weight: 600;
+  line-height: 20px;
+}
+.workspace-tabs button {
+  font-size: var(--sidebar-title);
+  font-weight: 500;
+  line-height: 20px;
+}
+.section-heading > span:first-child,
+.selection-empty strong,
+.selection-inspector-head > strong,
+.paper-workflow .paper-row > strong {
+  font-size: var(--sidebar-section);
+  font-weight: 600;
+  line-height: 18px;
+}
+.sub-fold > summary {
+  font-size: var(--sidebar-label);
+  font-weight: 500;
+  line-height: 16px;
+}
+.field-label,
+.toggle-row,
+.paper-field,
+.paper-fields label,
+.registration-panel .calibration-grid label,
+.speed-row > span,
+.jog-step > span {
+  font-size: var(--sidebar-label);
+  font-weight: 400;
+  line-height: 16px;
+}
+.field-note,
+.field-label small,
+.sub-fold-meta,
+.selection-inspector-head strong small,
+.selection-inspector > p,
+.protocol-note,
+.jog-step small,
+.section-aside {
+  font-size: var(--sidebar-note);
+  font-weight: 400;
+  line-height: 16px;
+}
+@media (max-width: 1200px) {
+  .left-panel { width: 230px; }
+  .right-panel { flex-basis: 256px; }
+}
+/* Below the desktop minimum, let the side panes overlay the canvas. */
+@media (max-width: 850px) {
+  .workbench-start,
+  .right-panel {
+    position: absolute;
+    inset-block: var(--workbench-gap);
+    z-index: 12;
+    background: var(--bg-surface);
+  }
+  .workbench-start { left: var(--workbench-gap); }
+  .right-panel { right: var(--workbench-gap); width: 256px; }
+  .editor-grid > .canvas-panel { margin-left: calc(46px + var(--workbench-gap)); }
+}

@@ -20,6 +20,13 @@ ttf-parser = "0.25"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
+rusqlite = { version = "0.39", features = ["bundled"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSColor", "NSView", "NSWindow", "objc2-quartz-core"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Graphics_Dwm"] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -29,3 +36,7 @@ tauri = { version = "2", features = ["test"] }
 
 [profile.release]
 opt-level = 2
+
+[lints.rust]
+dead_code = "deny"
+unfulfilled_lint_expectations = "deny"

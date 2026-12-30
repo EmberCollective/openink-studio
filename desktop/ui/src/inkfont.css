@@ -4,7 +4,7 @@
   max-height: 92vh;
   padding: 0;
   overflow: hidden;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-panel);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
 }
@@ -37,7 +37,6 @@
 }
 .ink-header,
 .ink-package-heading,
-.ink-package-footer,
 .ink-status,
 .ink-canvas-footer {
   display: flex;
@@ -51,11 +50,6 @@
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   background: var(--bg-surface);
-}
-.ink-header > div:first-child {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 .ink-header strong {
   font-size: 16px;
@@ -110,12 +104,6 @@
 .ink-package-list span {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.ink-package-list small {
-  display: block;
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 2px;
 }
 .ink-main {
   min-width: 0;
@@ -172,7 +160,7 @@
   gap: var(--space-3);
   background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-panel);
   overflow: auto;
 }
 .ink-search {
@@ -186,6 +174,9 @@
   min-width: 0;
 }
 .ink-character-grid {
+  /* Align the track with the panel edge. The thumb has its own 2px inset. */
+  margin-inline-end: calc(-1 * var(--space-4));
+  padding-inline-end: var(--space-4);
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   grid-auto-rows: max-content;
@@ -232,7 +223,7 @@
   gap: var(--space-3);
   padding: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
 }
 .ink-variant > svg {
   width: 88px;
@@ -244,9 +235,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-.ink-package-footer {
-  flex-shrink: 0;
 }
 .ink-status {
   min-height: 40px;

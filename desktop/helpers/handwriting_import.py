@@ -19,7 +19,7 @@ for module_dir in os.environ.get('OPENINK_PYTHON_MODULES', '').split(os.pathsep)
         sys.path.append(module_dir)
 
 from trace_import import trace_image
-from handwriting_paths import parse_paths, crop_paths
+from handwriting_paths import parse_paths, index_paths, crop_paths
 
 MAX_PIXELS = 50_000_000
 MAX_CANDIDATES = 1000
@@ -145,6 +145,7 @@ def fit_page(image, candidates, options, progress_path):
         if len(vb) != 4 or not all(math.isfinite(v) for v in vb) or abs(vb[2]-padded.width) > 1e-6 or abs(vb[3]-padded.height) > 1e-6:
             raise ValueError('整页 AutoTrace 输出视口与源图尺寸不一致')
         paths = parse_paths(root, (vb[0] + 6, vb[1] + 6))
+        overlapping = index_paths(paths)
     except Exception as exc:
         error = f'整页拟合失败：{exc}；可在人工校准中按框重新拟合'
     write_progress(progress_path, 'split', 0, total)
@@ -155,7 +156,7 @@ def fit_page(image, candidates, options, progress_path):
         elif crop.getextrema()[0] != 0:
             result['error'] = '切字范围内没有可拟合的墨迹'
         else:
-            data, result['crossing'], assigned = crop_paths(paths, rect)
+            data, result['crossing'], assigned = crop_paths(paths, rect, overlapping(rect))
             if not data:
                 result['error'] = '字框内没有可用曲线，请调整边框后重新拟合'
             else:

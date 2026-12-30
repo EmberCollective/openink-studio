@@ -11,9 +11,9 @@ export async function projectLifecycleChecks() {
   const writes: {path:string; value:number}[] = [], errors: string[] = [];
   (globalThis as any).__saveMock = async (options: any) => { picks++; defaultPath = options.defaultPath; return picker; };
   (globalThis as any).__openMock = async (options: any) => { assert.ok(options.filters[0].extensions.includes("kjoy")); return openPath; };
-  function Harness() {
+  function Harness({loaded = false}: {loaded?: boolean}) {
     const [value, setValue] = useState(0), [path, setPath] = useState("");
-    const files = useProjectFiles({snapshot: {current_page:value} as Project, path, onPath:setPath, blocked:false, desktop:true,
+    const files = useProjectFiles({snapshot: {current_page:value, background_visible:loaded, pages: [{ document: { strokes: [[{ x: 0, y: 0 }, { x: 1, y: 1 }]] }, background: null }]} as Project, path, onPath:setPath, blocked:false, desktop:true,
       onSave: async (path, project) => {
         if(fail)throw new Error("write failed");
         if(defer)await new Promise<void>(resolve => {hold=resolve;});
@@ -29,11 +29,17 @@ export async function projectLifecycleChecks() {
       <button onClick={()=>void files.newProject()}>New</button>{files.confirmation}</>;
   }
   const root=createRoot(document.getElementById("root")!);
-  const click=async(text:string)=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent===text);assert.ok(b,text);await act(async()=>b.click());};
+  const click=async(text:string)=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent===text);assert.ok(b,text);await act(async()=>{b.dispatchEvent(new MouseEvent('pointerdown',{bubbles:true}));b.click();});};
   const state=()=>document.getElementById('project-state')!.textContent;
   try {
     await act(async()=>root.render(<Harness/>));assert.equal(state(),'0||false');
+    await act(async()=>root.render(<Harness loaded/>));
+    assert.equal(state(),'0||false','Asynchronous initialization alone must stay clean');
+    await act(async()=>window.dispatchEvent(new MouseEvent('pointerdown')));
+    assert.equal(state(),'0||false','Focus without an edit must adopt the loaded baseline');
     await click('Edit');assert.equal(state(),'1||true');
+    await act(async()=>{await new Promise(resolve=>setTimeout(resolve,240));});
+    assert.equal(state(),'1||true','A prompt edit after mounting must survive startup settling');
     await click('Save');assert.equal(picks,1);assert.equal(state(),'1|/first.inkproj|false');assert.equal((globalThis as any).__windowTitle,'first.inkproj · OpenInk Studio');
     await click('Edit');await click('Save');assert.equal(picks,1,'Save overwrites current path without another picker');
     picker='/copy.inkproj';await click('Save as');assert.equal(picks,2);assert.equal(state(),'2|/copy.inkproj|false');
