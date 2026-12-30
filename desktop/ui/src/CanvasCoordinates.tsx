@@ -124,7 +124,7 @@ export function CanvasCoordinates({
           />
         </g>
       )}
-      {mapped?.pen && marker("pen", mapped.pen, "#2563eb", "当前笔尖", 15)}
+      {mapped?.pen && marker("pen", mapped.pen, "#2b579a", "当前笔尖", 15)}
     </g>
   );
 }

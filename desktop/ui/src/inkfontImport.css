@@ -400,7 +400,7 @@
 .ink-page-card.active {
   border-color: var(--accent);
   background: var(--accent-soft);
-  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.15);
+  box-shadow: 0 0 0 1px rgba(43, 87, 154, 0.16);
 }
 .ink-page-card.unselected .ink-page-thumb {
   opacity: 0.42;

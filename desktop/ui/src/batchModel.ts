@@ -3,7 +3,7 @@ import { ensureStrokeIds } from "./writtenTracking.ts";
 
 export type Batch = { id: string; name: string; color: number };
 export type BatchData = { batches?: Batch[]; strokeBatches?: Record<string, string>; writtenStrokeIds?: string[]; reviewBatchIds?: string[] };
-export const batchColors = ["#171717", "#2563eb", "#0f766e", "#b45309", "#dc2626", "#525252"];
+export const batchColors = ["#171717", "#2b579a", "#0f766e", "#b45309", "#dc2626", "#525252"];
 export function batchesOf(doc: Drawing): Batch[] {
   return doc.batches?.length ? doc.batches : [{ id: "default", name: "本页全部内容", color: 0 }];
 }

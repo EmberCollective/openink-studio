@@ -37,7 +37,7 @@ export function RouteComparison({ result, pending, error, stale, locked, onRefre
       </table></div>
       {candidate && <div className="route-comparison-canvas"><svg viewBox={`0 0 ${candidate.document.width_mm} ${candidate.document.height_mm}`} aria-label="优化方案墨迹对照">
         <g fill="none" stroke="#9ca3af" strokeWidth=".7">{original?.document.strokes.map((stroke, index) => <polyline key={index} points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />)}</g>
-        <g fill="none" stroke="#2563eb" strokeWidth=".3">{candidate.document.strokes.map((stroke, index) => <polyline key={index} points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />)}</g>
+        <g fill="none" stroke="#2b579a" strokeWidth=".3">{candidate.document.strokes.map((stroke, index) => <polyline key={index} points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />)}</g>
         <g aria-label="新增连笔" fill="none" stroke="#dc2626" strokeWidth=".8">{candidate.added_bridges.map((stroke, index) => <polyline key={index} points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />)}</g>
       </svg></div>}
     </>}

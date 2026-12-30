@@ -27,9 +27,9 @@ export const RouteOverlay = memo(function RouteOverlay({ snapshot, selectedIndex
     <defs><marker id="route-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#171717" /></marker></defs>
     {selected && <g aria-label={`已选第${selectedIndex}笔`} pointerEvents="none">
       <polyline points={selected.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="white" strokeWidth="1.5" strokeLinejoin="round" />
-      <polyline points={selected.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#2563eb" strokeWidth=".8" strokeLinejoin="round" markerEnd="url(#route-arrow)" />
-      <text x={selected[0].x + 1} y={selected[0].y - 1} fontSize="3" fontWeight="700" fill="#1d4ed8" stroke="white" strokeWidth=".65" paintOrder="stroke">{selectedIndex}</text>
-      {direction && <path aria-label="选中笔画中段书写方向" d="M-1.8 -1.1 L0 0 L-1.8 1.1" transform={`translate(${direction.x} ${direction.y}) rotate(${direction.angle})`} fill="none" stroke="#1d4ed8" strokeWidth=".65" strokeLinecap="round" strokeLinejoin="round" />}
+      <polyline points={selected.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#2b579a" strokeWidth=".8" strokeLinejoin="round" markerEnd="url(#route-arrow)" />
+      <text x={selected[0].x + 1} y={selected[0].y - 1} fontSize="3" fontWeight="700" fill="#23477f" stroke="white" strokeWidth=".65" paintOrder="stroke">{selectedIndex}</text>
+      {direction && <path aria-label="选中笔画中段书写方向" d="M-1.8 -1.1 L0 0 L-1.8 1.1" transform={`translate(${direction.x} ${direction.y}) rotate(${direction.angle})`} fill="none" stroke="#23477f" strokeWidth=".65" strokeLinecap="round" strokeLinejoin="round" />}
     </g>}
   </g>;
 });
